@@ -33,6 +33,8 @@
 - Rooms: a direct-message room is read the way Chamber sends it, a list of its two people. The app expected yes/no
   and could not open for anyone with a direct-message room (found by the first phone test, 28 Nov). The other replies
   the app reads (messages, tickets, questions, changes) were checked against live data and the live source.
+- Crash on first sign-in fixed: asking for the notifications permission closed the app ("Can only use lower 16 bits
+  for requestCode"), because the fingerprint library pulled in an old fragment library. It is now pinned to 1.8.9.
 - Crash report: if the app stops because of a bug, what failed is kept on the phone and shown the next time it
   opens, with "Copy details". Nothing is sent by the app.
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,
