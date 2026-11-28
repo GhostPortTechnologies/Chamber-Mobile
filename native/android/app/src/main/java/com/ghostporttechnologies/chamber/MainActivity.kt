@@ -195,7 +195,7 @@ class MainActivity : FragmentActivity() {
                                 val room = ui.rooms[screen.room]
                                 val title = when {
                                     room == null -> "#" + screen.room
-                                    room.dm -> room.name.ifBlank { screen.room }
+                                    room.direct -> room.name.ifBlank { screen.room }
                                     else -> "#" + room.name.ifBlank { screen.room }
                                 }
                                 ChatScreen(screen.room, title, ui.chat, ui.error, state::back, state::send)

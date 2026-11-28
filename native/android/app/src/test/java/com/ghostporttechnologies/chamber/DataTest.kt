@@ -59,8 +59,15 @@ class DataTest {
     }
 
     @Test fun rooms() {
-        val rooms = ChamberJson.decodeFromString<RoomsReply>("""{"rooms":{"general":{"name":"general","topic":"t"},"dm:a:b":{"name":"b","dm":true}}}""").rooms
-        assertTrue(rooms.getValue("dm:a:b").dm); assertEquals("t", rooms.getValue("general").topic)
+        // As Chamber sends them (28 Nov phone test): a direct-message room lists its two people.
+        val rooms = ChamberJson.decodeFromString<RoomsReply>(
+            """{"rooms":{"general":{"name":"general","topic":"t"},"dm:a:b":{"name":"A & B","topic":"Direct messages","dm":["A","B"]},"old":{"name":"o","dm":true},"plain":{"name":"p","dm":null}}}""",
+        ).rooms
+        assertTrue(rooms.getValue("dm:a:b").direct)
+        assertTrue(rooms.getValue("old").direct)
+        assertFalse(rooms.getValue("general").direct)
+        assertFalse(rooms.getValue("plain").direct)
+        assertEquals("t", rooms.getValue("general").topic)
     }
 
     @Test fun errorsArePeoplesWords() {

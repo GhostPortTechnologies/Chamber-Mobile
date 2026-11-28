@@ -216,12 +216,12 @@ fun RoomsScreen(me: String, rooms: Map<String, Room>, error: String?, bottom: @C
                 Text("Signed in as $me", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                 ErrorLine(error)
             }
-            val sorted = rooms.entries.sortedWith(compareBy({ it.value.dm }, { it.key }))
+            val sorted = rooms.entries.sortedWith(compareBy({ it.value.direct }, { it.key }))
             items(sorted, key = { it.key }) { (key, room) ->
                 Column(
                     Modifier.fillMaxWidth().clickable { onOpen(key) }.padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
-                    Text(if (room.dm) room.name.ifBlank { key } else "#" + room.name.ifBlank { key }, style = MaterialTheme.typography.titleMedium)
+                    Text(if (room.direct) room.name.ifBlank { key } else "#" + room.name.ifBlank { key }, style = MaterialTheme.typography.titleMedium)
                     if (room.topic.isNotBlank()) Text(room.topic, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)

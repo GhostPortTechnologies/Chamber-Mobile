@@ -2,7 +2,11 @@ package com.ghostporttechnologies.chamber.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.Json
 
 /** Only the fields the app uses; Chamber can add more without breaking the app. */
@@ -32,7 +36,19 @@ data class LoginReply(
 data class Me(val username: String, val role: String = "human")
 
 @Serializable
-data class Room(val name: String = "", val topic: String = "", val dm: Boolean = false)
+data class Room(
+    val name: String = "",
+    val topic: String = "",
+    /** A direct-message room lists its two people, e.g. ["Ana", "Ben"]; other rooms have none. */
+    val dm: JsonElement? = null,
+) {
+    val direct: Boolean get() = when (val d = dm) {
+        null, JsonNull -> false
+        is JsonArray -> true
+        is JsonPrimitive -> d.booleanOrNull == true
+        else -> false
+    }
+}
 
 @Serializable
 data class RoomsReply(val rooms: Map<String, Room> = emptyMap())

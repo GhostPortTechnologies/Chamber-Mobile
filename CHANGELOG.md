@@ -30,6 +30,9 @@
   without a word); an expired code goes back to the password step; the code box shows unless Chamber says the account
   has no authenticator code (as on the web page). Opening Chamber when loading the account fails now says why, with
   "Try again" and "Sign out", instead of a spinner forever. Test builds add what failed to the message.
+- Rooms: a direct-message room is read the way Chamber sends it, a list of its two people. The app expected yes/no
+  and could not open for anyone with a direct-message room (found by the first phone test, 28 Nov). The other replies
+  the app reads (messages, tickets, questions, changes) were checked against live data and the live source.
 - Crash report: if the app stops because of a bug, what failed is kept on the phone and shown the next time it
   opens, with "Copy details". Nothing is sent by the app.
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,
