@@ -68,6 +68,16 @@ class DataTest {
         assertFalse(rooms.getValue("general").direct)
         assertFalse(rooms.getValue("plain").direct)
         assertEquals("t", rooms.getValue("general").topic)
+        // A direct message is shown by who it is with, whatever the case of the signed-in name.
+        assertEquals("B", rooms.getValue("dm:a:b").label("dm:a:b", "a"))
+        assertEquals("A", rooms.getValue("dm:a:b").label("dm:a:b", "B"))
+        assertEquals("o", rooms.getValue("old").label("old", "A")) // no people listed: its name
+        assertEquals("A, B", rooms.getValue("dm:a:b").label("dm:a:b", "")) // no signed-in name yet: both people
+        val self = ChamberJson.decodeFromString<RoomsReply>("""{"rooms":{"dm:a:a":{"name":"A & A","dm":["A","A"]}}}""").rooms.getValue("dm:a:a")
+        assertEquals(listOf("A", "A"), self.people)
+        assertEquals("A & A", self.label("dm:a:a", "A")) // a note to yourself: nobody else, so its name
+        assertEquals("#general", rooms.getValue("general").label("general", "A"))
+        assertEquals("#plain", ChamberJson.decodeFromString<RoomsReply>("""{"rooms":{"plain":{}}}""").rooms.getValue("plain").label("plain", "A"))
     }
 
     @Test fun errorsArePeoplesWords() {

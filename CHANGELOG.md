@@ -37,6 +37,13 @@
   for requestCode"), because the fingerprint library pulled in an old fragment library. It is now pinned to 1.8.9.
 - Crash report: if the app stops because of a bug, what failed is kept on the phone and shown the next time it
   opens, with "Copy details". Nothing is sent by the app.
+- Look (second phone test, 28 Nov): the app is always in Chamber's dark colours, as the website opens by default.
+  With the phone in light mode it had used Android's default purple for every colour it didn't set. Every colour is
+  now set, and the status and gesture bars keep light icons. The tabs have icons, and Questions shows a count. Rooms
+  and direct messages are listed under their own headings, and a direct message is named for the other person
+  ("Ben", not "Ana & Ben"). Tickets and questions are cards, and priority is coloured as on the web. Lock, Settings
+  and Back are icons. Headings and labels use a monospace font, like the web. "Signed in as" is only in Settings now.
+  The icons are from Google's Material Icons (Apache License 2.0), credited with the licence text in NOTICES.md.
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,
   then priority, then whatever has waited longest; each card shows how long it has waited and the first line of what
   it asks. "Your to-dos" (approved steps for a person) and "Agents' work" are kept apart. Approving still happens

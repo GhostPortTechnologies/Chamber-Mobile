@@ -32,6 +32,7 @@ import android.os.Bundle
 import android.view.MotionEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
@@ -97,7 +98,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge() // native screens keep themselves clear of the status bar, cutouts and gesture bar
+        // Native screens keep themselves clear of the status bar, cutouts and gesture bar. Chamber is always dark, so the
+        // bars' icons are always light, even when the phone is set to light mode.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         Drive.load(this) // before the first frame, so a drive in progress is never shown as "not driving"
         if (savedInstanceState == null) openFrom(intent)
         setContent {
@@ -193,11 +199,7 @@ class MainActivity : FragmentActivity() {
                             is Screen.Chat -> {
                                 BackHandler(onBack = state::back)
                                 val room = ui.rooms[screen.room]
-                                val title = when {
-                                    room == null -> "#" + screen.room
-                                    room.direct -> room.name.ifBlank { screen.room }
-                                    else -> "#" + room.name.ifBlank { screen.room }
-                                }
+                                val title = room?.label(screen.room, ui.me) ?: ("#" + screen.room)
                                 ChatScreen(screen.room, title, ui.chat, ui.error, state::back, state::send)
                             }
                         }

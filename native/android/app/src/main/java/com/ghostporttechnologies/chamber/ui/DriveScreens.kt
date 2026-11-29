@@ -105,7 +105,7 @@ fun SettingsScreen(
     notifications: @Composable () -> Unit = {},
 ) {
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Settings") }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } })
+        TopAppBar(title = { Text("Settings") }, navigationIcon = { BackButton(onBack) })
     }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -139,7 +139,7 @@ fun SettingsScreen(
                     )
                 }
                 OutlinedButton(onClick = onDrivingNow) { Text("I'm driving now") }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 TextButton(onClick = onTurnOff, enabled = !drive.inVehicle) { Text("Turn off driving mode…") }
                 if (drive.inVehicle) {
                     Text(
@@ -149,9 +149,9 @@ fun SettingsScreen(
                     )
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             notifications()
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text("Account", style = MaterialTheme.typography.titleLarge)
             Text("Signed in as $me", color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = onSignOut) { Text("Sign out") }
@@ -165,7 +165,7 @@ fun SettingsScreen(
 fun DrivingOffScreen(inVehicle: Boolean, onBack: () -> Unit, onConfirm: () -> Unit) {
     var accepted by rememberSaveable { mutableStateOf(false) }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Turn off driving mode") }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } })
+        TopAppBar(title = { Text("Turn off driving mode") }, navigationIcon = { BackButton(onBack) })
     }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),

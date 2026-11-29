@@ -48,6 +48,16 @@ data class Room(
         is JsonPrimitive -> d.booleanOrNull == true
         else -> false
     }
+
+    /** The people in a direct-message room as Chamber lists them; none for other rooms. */
+    val people: List<String> get() =
+        (dm as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: emptyList()
+
+    /** What the room is called on this phone: "#general", or for a direct message the other person, "Ben". */
+    fun label(key: String, me: String): String {
+        if (!direct) return "#" + name.ifBlank { key }
+        return people.filterNot { it.equals(me, ignoreCase = true) }.joinToString(", ").ifBlank { name.ifBlank { key } }
+    }
 }
 
 @Serializable

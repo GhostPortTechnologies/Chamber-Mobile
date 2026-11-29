@@ -2,6 +2,19 @@ package com.ghostporttechnologies.chamber.ui
 
 import com.ghostporttechnologies.chamber.push.AskRules
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,7 +34,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -49,20 +61,52 @@ import com.ghostporttechnologies.chamber.data.Ticket
 import java.text.DateFormat
 import java.util.Date
 
-enum class Tab(val label: String) { Chat("Chat"), Tickets("Tickets"), Questions("Questions") }
+enum class Tab(val label: String, val icon: ImageVector) {
+    Chat("Chat", ChamberIcons.Chat), Tickets("Tickets", ChamberIcons.Tickets), Questions("Questions", ChamberIcons.Questions)
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BottomTabs(current: Tab, waiting: Int, onTab: (Tab) -> Unit) {
     NavigationBar {
         Tab.entries.forEach { tab ->
+            val count = if (tab == Tab.Questions) waiting else 0
             NavigationBarItem(
                 selected = tab == current,
                 onClick = { onTab(tab) },
-                icon = {},
-                label = { Text(if (tab == Tab.Questions && waiting > 0) "${tab.label} ($waiting)" else tab.label) },
+                icon = {
+                    BadgedBox(badge = { if (count > 0) Badge { Text("$count") } }) {
+                        Icon(tab.icon, contentDescription = null) // the label below says it
+                    }
+                },
+                label = { Text(tab.label) },
+                modifier = Modifier.semantics { if (count > 0) stateDescription = "$count waiting" },
             )
         }
     }
+}
+
+/** A tappable card in a list, in Chamber's colours: a raised panel with a thin border and rounded corners. */
+@Composable
+private fun ListCard(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(14.dp),
+        content = content,
+    )
+}
+
+// As on the web: critical in red, high in amber, normal dimmed, low fainter.
+@Composable
+private fun priorityColor(priority: String): Color = when (priority) {
+    "critical" -> MaterialTheme.colorScheme.error
+    "high" -> ChamberColors.Warn
+    "low" -> ChamberColors.TextFaint
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
@@ -90,7 +134,7 @@ fun TicketsScreen(
     val now = System.currentTimeMillis()
     Scaffold(topBar = { TopAppBar(title = { Text("Tickets") }) }, bottomBar = bottom) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            item { ErrorLine(error); Notice(notice) }
+            item { Column(Modifier.padding(horizontal = 16.dp)) { ErrorLine(error) }; Notice(notice) }
             // T-0318: decisions first, in the order that unblocks the most; approving happens inside the ticket, one at a time.
             section("decide", "Needs your decision", queue.decide, now, onOpen,
                 hint = "An agent waiting to start comes first, then priority, then what has waited longest. Open one to approve it or send it back.",
@@ -99,7 +143,7 @@ fun TicketsScreen(
             section("agents", "Agents' work", queue.agents, now, onOpen)
             if (showDone) section("closed", "Done and not going ahead", queue.closed, now, onOpen)
             item {
-                TextButton(onClick = { onShowDone(!showDone) }, modifier = Modifier.padding(8.dp)) { Text(if (showDone) "Hide done and rejected" else "Show done and rejected") }
+                TextButton(onClick = { onShowDone(!showDone) }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) { Text(if (showDone) "Hide done and rejected" else "Show done and rejected") }
             }
         }
     }
@@ -110,34 +154,38 @@ private fun LazyListScope.section(
 ) {
     if (group.isEmpty() && empty == null) return
     item(key = "h-$key") {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
-            Text("$title · ${group.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (group.isEmpty()) Text(empty.orEmpty(), style = MaterialTheme.typography.bodyMedium)
-            else if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            SectionTitle("$title · ${group.size}")
+            val note = if (group.isEmpty()) empty else hint
+            if (note != null) {
+                Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
+            }
         }
     }
     items(group, key = { "$key-${it.id}" }) { t ->
-        Column(Modifier.fillMaxWidth().clickable { onOpen(t.id) }.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(t.id, color = MaterialTheme.colorScheme.primary, fontFamily = FontFamily.Monospace)
-                val urgent = TicketQueue.rank(t.priority) <= 1
-                Text(t.priority, style = MaterialTheme.typography.labelMedium,
-                    color = if (urgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        ListCard(onClick = { onOpen(t.id) }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(t.id, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("● ${t.priority}", style = MaterialTheme.typography.labelMedium, color = priorityColor(t.priority))
+                Spacer(Modifier.weight(1f))
                 TicketQueue.waited(t.proposedAt, now)?.takeIf { t.status == "proposed" }?.let {
                     Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text(AskRules.visible(t.title, 200))
+            Text(AskRules.visible(t.title, 200), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(top = 6.dp))
             TicketQueue.summary(t.body).takeIf { it.isNotEmpty() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
             Text(listOfNotNull(
                 when (t.doneBy) { "human" -> "for you to do"; "agent" -> "an agent does it"; else -> null },
                 t.assignee?.let { "worked by $it" },
                 if (t.status == "proposed") "from ${t.proposedBy}" else statusLabel(t.status),
-            ).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp))
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -147,7 +195,7 @@ fun TicketScreen(view: TicketView, busy: Boolean, error: String?, notice: String
     val t = view.ticket
     var rejecting by remember { mutableStateOf(false) }
     var reason by remember { mutableStateOf("") }
-    Scaffold(topBar = { TopAppBar(title = { Text(t?.id ?: "Ticket") }, navigationIcon = { TextButton(onClick = onBack) { Text("‹ Tickets") } }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text(t?.id ?: "Ticket") }, navigationIcon = { BackButton(onBack) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
             if (t == null) { ErrorLine(error ?: "This ticket isn't loaded yet."); return@Column }
             Text(t.title, style = MaterialTheme.typography.titleLarge)
@@ -169,7 +217,8 @@ fun TicketScreen(view: TicketView, busy: Boolean, error: String?, notice: String
                 }
                 Text("${change.meta.files.size} file(s), +${change.meta.added} −${change.meta.removed}", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Text(change.diff.take(20_000), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.horizontalScroll(rememberScrollState()).padding(8.dp))
                 }
@@ -206,24 +255,24 @@ fun TicketScreen(view: TicketView, busy: Boolean, error: String?, notice: String
 fun QuestionsScreen(asks: List<Ask>, busy: Boolean, error: String?, notice: String?, bottom: @Composable () -> Unit, onAllow: (Ask) -> Unit, onDeny: (Ask) -> Unit) {
     Scaffold(topBar = { TopAppBar(title = { Text("Agents waiting for you") }) }, bottomBar = bottom) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            item { ErrorLine(error); Notice(notice) }
+            item { Column(Modifier.padding(horizontal = 16.dp)) { ErrorLine(error) }; Notice(notice) }
             if (asks.isEmpty()) item { Text("No agent is waiting for an answer.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
             items(asks, key = { it.id }) { a ->
                 val command = a.tool == "Bash"
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                ListCard {
                     Text("${AskRules.visible(a.agent, 40)} asks: " + if (command) "may I run this command?" else "may I do this?", fontWeight = FontWeight.Bold)
                     Text("${a.id}${a.ticket?.let { " · $it" } ?: ""} · no answer by ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(a.expiresAt))} means no",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // The whole request, wrapped, never cut: the person reads everything they allow.
-                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                        Text(AskRules.visible(AskRules.command(a.summary), Int.MAX_VALUE), fontFamily = FontFamily.Monospace, modifier = Modifier.padding(8.dp))
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                        Text(AskRules.visible(AskRules.command(a.summary), Int.MAX_VALUE), fontFamily = FontFamily.Monospace, modifier = Modifier.padding(10.dp))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { onAllow(a) }, enabled = !busy) { Text("Allow once") }
                         OutlinedButton(onClick = { onDeny(a) }, enabled = !busy) { Text("Deny") }
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             }
         }
     }

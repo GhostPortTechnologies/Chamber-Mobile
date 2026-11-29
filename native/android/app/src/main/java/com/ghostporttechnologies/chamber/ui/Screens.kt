@@ -3,6 +3,15 @@ package com.ghostporttechnologies.chamber.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +37,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -207,26 +215,70 @@ fun LockedScreen(me: String, busy: Boolean, error: String?, onUnlock: (String) -
 fun RoomsScreen(me: String, rooms: Map<String, Room>, error: String?, bottom: @Composable () -> Unit, onOpen: (String) -> Unit, onLock: () -> Unit, onSettings: () -> Unit) {
     Scaffold(topBar = {
         TopAppBar(title = { Brand() }, actions = {
-            TextButton(onClick = onLock) { Text("Lock") }
-            TextButton(onClick = onSettings) { Text("Settings") }
+            IconButton(onClick = onLock) { Icon(ChamberIcons.Lock, contentDescription = "Lock Chamber now") }
+            IconButton(onClick = onSettings) { Icon(ChamberIcons.Settings, contentDescription = "Settings") }
         })
     }, bottomBar = bottom) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            item {
-                Text("Signed in as $me", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
-                ErrorLine(error)
-            }
-            val sorted = rooms.entries.sortedWith(compareBy({ it.value.direct }, { it.key }))
-            items(sorted, key = { it.key }) { (key, room) ->
-                Column(
-                    Modifier.fillMaxWidth().clickable { onOpen(key) }.padding(horizontal = 16.dp, vertical = 14.dp),
-                ) {
-                    Text(if (room.direct) room.name.ifBlank { key } else "#" + room.name.ifBlank { key }, style = MaterialTheme.typography.titleMedium)
-                    if (room.topic.isNotBlank()) Text(room.topic, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        // Rooms first, then direct messages, each by name. "Signed in as" lives in Settings.
+        val (direct, channels) = remember(rooms, me) {
+            rooms.map { (key, room) -> Triple(key, room.label(key, me), room) }
+                .sortedBy { it.second.removePrefix("#").lowercase() }
+                .partition { it.third.direct }
+        }
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 8.dp)) {
+            item { Box(Modifier.padding(horizontal = 16.dp)) { ErrorLine(error) } }
+            roomGroup("rooms", "Rooms", channels, onOpen)
+            roomGroup("direct", "Direct messages", direct, onOpen)
+        }
+    }
+}
+
+private fun LazyListScope.roomGroup(key: String, title: String, group: List<Triple<String, String, Room>>, onOpen: (String) -> Unit) {
+    if (group.isEmpty()) return
+    item(key = "h-$key") { SectionTitle(title) }
+    items(group, key = { "r-" + it.first }) { (roomKey, label, room) -> // "r-": a room can never share a heading's key
+        Row(
+            Modifier.fillMaxWidth().clickable { onOpen(roomKey) }.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RoomBadge(label, room.direct)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Chamber gives every direct message the topic "Direct messages" and has no way to change a room's topic,
+                // so it would only repeat the heading.
+                if (!room.direct && room.topic.isNotBlank()) {
+                    Text(room.topic, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             }
         }
+    }
+}
+
+/** A small heading over a group in a list, as Chamber's sidebar has. */
+@Composable
+fun SectionTitle(title: String, modifier: Modifier = Modifier) {
+    Text(
+        title.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp).semantics { heading() },
+    )
+}
+
+/** "#" in a rounded square for a room; the person's first letter in a circle for a direct message. */
+@Composable
+private fun RoomBadge(label: String, direct: Boolean) {
+    val shape = if (direct) CircleShape else MaterialTheme.shapes.medium
+    Box(
+        Modifier.size(40.dp).clip(shape)
+            .background(if (direct) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (direct) label.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?" else "#",
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            color = if (direct) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -237,7 +289,7 @@ fun ChatScreen(room: String, title: String, chat: ChatState, error: String?, onB
     val list = rememberLazyListState()
     LaunchedEffect(chat.messages.size) { if (chat.messages.isNotEmpty()) list.animateScrollToItem(chat.messages.size - 1) }
     Scaffold(topBar = {
-        TopAppBar(title = { Text(title) }, navigationIcon = { TextButton(onClick = onBack) { Text("‹ Rooms") } })
+        TopAppBar(title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = { BackButton(onBack) })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             if (chat.loading && chat.messages.isEmpty()) {
