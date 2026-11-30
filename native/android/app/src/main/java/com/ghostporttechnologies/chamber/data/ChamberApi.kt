@@ -1,6 +1,7 @@
 package com.ghostporttechnologies.chamber.data
 
 import android.os.Build
+import com.ghostporttechnologies.chamber.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -46,6 +47,8 @@ class ChamberApi(private val tokens: () -> String?) {
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(false) // the token is for Chamber only
+        // T-0428: every request names the app, so Chamber's sign-in email says what signed in, not "okhttp/4.12.0".
+        .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build()) }
         .build()
 
     fun request(path: String): Request.Builder {
@@ -233,6 +236,9 @@ class ChamberApi(private val tokens: () -> String?) {
     private inline fun <reified T> decode(text: String): T = ChamberJson.decodeFromString(text)
 
     companion object {
+        /** The app's name and version, and nothing about the phone or the person: the phone's name goes in [APP_HEADER]. */
+        val USER_AGENT = "Chamber-Android/" + BuildConfig.VERSION_NAME
+
         /** Lazy: the phone model only exists on a phone, not in plain unit tests. */
         val APP_HEADER: String by lazy {
             "android; " + listOf(Build.MANUFACTURER, Build.MODEL)
