@@ -1,8 +1,5 @@
 package com.ghostporttechnologies.chamber.ui
 
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
@@ -15,23 +12,10 @@ import androidx.compose.ui.unit.dp
  * Even-odd fill, so a shape's hole stays a hole whichever way its outline runs.
  *
  * The path data is from Google's Material Icons (github.com/google/material-design-icons), Apache License 2.0:
- * chat_bubble_outline, confirmation_number (outlined), help_outline, lock_outline, settings, arrow_back.
+ * lock_outline, settings, arrow_back. (The tab icons went with T-0434: the website's tabs are words.)
  * The credit and the licence's full text are in NOTICES.md at the top of this repository.
  */
 object ChamberIcons {
-    val Chat = icon("Chat", "M20,2H4c-1.1,0 -2,0.9 -2,2v18l4,-4h14c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM20,16H6l-2,2V4h16v12z")
-    val Tickets = icon(
-        "Tickets",
-        "M22,10V6c0,-1.11 -0.9,-2 -2,-2H4c-1.1,0 -1.99,0.89 -1.99,2v4c1.1,0 1.99,0.9 1.99,2s-0.89,2 -2,2v4c0,1.1 0.9,2 2,2h16" +
-            "c1.1,0 2,-0.9 2,-2v-4c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2zM20,8.54c-1.19,0.69 -2,1.99 -2,3.46s0.81,2.77 2,3.46V18H4v-2.54" +
-            "c1.19,-0.69 2,-1.99 2,-3.46 0,-1.48 -0.8,-2.77 -1.99,-3.46L4,6h16v2.54zM11,15h2v2h-2zM11,11h2v2h-2zM11,7h2v2h-2z",
-    )
-    val Questions = icon(
-        "Questions",
-        "M11,18h2v-2h-2v2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8" +
-            "s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM12,6c-2.21,0 -4,1.79 -4,4h2c0,-1.1 0.9,-2 2,-2s2,0.9 2,2c0,2 -3,1.75 -3,5h2" +
-            "c0,-2.25 3,-2.5 3,-5 0,-2.21 -1.79,-4 -4,-4z",
-    )
     val Lock = icon(
         "Lock",
         "M12,17c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6" +
@@ -55,10 +39,4 @@ object ChamberIcons {
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
             .addPath(addPathNodes(path), pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.Black))
             .build()
-}
-
-/** The top bar's way back, the same on every screen that has one. */
-@Composable
-fun BackButton(onBack: () -> Unit) {
-    IconButton(onClick = onBack) { Icon(ChamberIcons.Back, contentDescription = "Back") }
 }

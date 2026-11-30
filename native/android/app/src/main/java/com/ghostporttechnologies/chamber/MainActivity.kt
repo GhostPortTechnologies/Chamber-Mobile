@@ -47,14 +47,12 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ghostporttechnologies.chamber.ui.ChamberTheme
 import com.ghostporttechnologies.chamber.ui.ChatScreen
-import com.ghostporttechnologies.chamber.ui.BottomTabs
 import com.ghostporttechnologies.chamber.ui.LockedScreen
 import com.ghostporttechnologies.chamber.ui.QuestionsScreen
 import com.ghostporttechnologies.chamber.ui.RecheckDialog
 import com.ghostporttechnologies.chamber.ui.Tab
 import com.ghostporttechnologies.chamber.ui.TicketScreen
 import com.ghostporttechnologies.chamber.ui.TicketsScreen
-import com.ghostporttechnologies.chamber.ui.RoomsScreen
 import com.ghostporttechnologies.chamber.ui.SignInScreen
 import com.ghostporttechnologies.chamber.ui.StartingScreen
 import com.ghostporttechnologies.chamber.ui.CrashDialog
@@ -122,11 +120,15 @@ class MainActivity : FragmentActivity() {
                     LaunchedEffect(signedIn) {
                         if (signedIn) { Push.start(this@MainActivity); askOnceAfterSignIn() } // right after sign-in too
                     }
-                    val tabs: @androidx.compose.runtime.Composable (Tab) -> Unit = { current ->
-                        BottomTabs(current, ui.asks.size) { tab ->
-                            state.tab(when (tab) { Tab.Chat -> Screen.Rooms; Tab.Tickets -> Screen.Tickets; Tab.Questions -> Screen.Questions })
+                    // T-0434: the website's tabs, across the top of each tab's screen.
+                    val onTab: (Tab) -> Unit = { tab ->
+                        when (tab) {
+                            Tab.Chat -> state.openChat()
+                            Tab.Tickets -> state.tab(Screen.Tickets)
+                            Tab.Questions -> state.tab(Screen.Questions)
                         }
                     }
+                    val openSettings = { state.tab(Screen.Settings) }
                     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     if (signedIn && pausedInVehicle) DrivingPausedBanner()
                     if (signedIn && ui.offline && !driving) OfflineBanner()
@@ -144,7 +146,6 @@ class MainActivity : FragmentActivity() {
                         when (val screen = ui.screen) {
                             Screen.Starting -> StartingScreen(ui.busy, ui.error, state::retryStart, state::signOut)
                             is Screen.SignIn -> SignInScreen(screen.hint, ui.busy, ui.error, state::signIn, state::enterCode)
-                            Screen.Rooms -> RoomsScreen(ui.me, ui.rooms, ui.error, { tabs(Tab.Chat) }, state::openRoom, state::lockNow) { state.tab(Screen.Settings) }
                             Screen.Settings -> {
                                 BackHandler(onBack = state::back)
                                 val detection = recheckTick.let { Drive.detection(this@MainActivity) } // updates after the dialog
@@ -175,7 +176,8 @@ class MainActivity : FragmentActivity() {
                                     }
                                 }
                             }
-                            Screen.Tickets -> TicketsScreen(ui.tickets, ui.error, ui.notice, ui.closedShown, state::showClosed, { tabs(Tab.Tickets) }, state::openTicket)
+                            Screen.Tickets -> TicketsScreen(ui.tickets, ui.error, ui.notice, ui.closedShown, state::showClosed,
+                                ui.asks.size, onTab, state::lockNow, openSettings, state::openTicket)
                             is Screen.TicketOpen -> {
                                 BackHandler(onBack = state::back)
                                 TicketScreen(ui.open, ui.busy, ui.error, ui.notice, state::back,
@@ -188,7 +190,7 @@ class MainActivity : FragmentActivity() {
                                     },
                                     onReject = { reason -> state.decide(false, reason) })
                             }
-                            Screen.Questions -> QuestionsScreen(ui.asks, ui.busy, ui.error, ui.notice, { tabs(Tab.Questions) },
+                            Screen.Questions -> QuestionsScreen(ui.asks, ui.busy, ui.error, ui.notice, onTab, state::lockNow, openSettings,
                                 onAllow = { ask ->
                                     confirmItsYou("Allow ${AskRules.visible(ask.agent, 40)} once?", AskRules.visible(AskRules.command(ask.summary), 120)) { problem ->
                                         if (problem == null) state.answer(ask, true) else state.say(problem)
@@ -196,12 +198,9 @@ class MainActivity : FragmentActivity() {
                                 },
                                 onDeny = { ask -> state.answer(ask, false) })
                             is Screen.Locked -> LockedScreen(ui.me, ui.busy, ui.error, state::unlock, state::signOut)
-                            is Screen.Chat -> {
-                                BackHandler(onBack = state::back)
-                                val room = ui.rooms[screen.room]
-                                val title = room?.label(screen.room, ui.me) ?: ("#" + screen.room)
-                                ChatScreen(screen.room, title, ui.chat, ui.error, state::back, state::send)
-                            }
+                            // A tab, like Tickets and Questions: Back leaves Chamber (or closes the rooms panel).
+                            is Screen.Chat -> ChatScreen(ui.me, ui.rooms, screen.room, ui.chat, ui.error, ui.asks.size, onTab,
+                                state::openRoom, state::lockNow, openSettings, state::send)
                         }
                         }
                     }

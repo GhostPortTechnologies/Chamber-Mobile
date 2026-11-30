@@ -11,6 +11,7 @@ import com.ghostporttechnologies.chamber.data.LoginReply
 import com.ghostporttechnologies.chamber.data.Message
 import com.ghostporttechnologies.chamber.data.Room
 import com.ghostporttechnologies.chamber.data.Ticket
+import com.ghostporttechnologies.chamber.data.WebLook
 import com.ghostporttechnologies.chamber.data.Chamber
 import com.ghostporttechnologies.chamber.push.Push
 import com.ghostporttechnologies.chamber.data.changes
@@ -24,7 +25,6 @@ import kotlinx.coroutines.launch
 sealed interface Screen {
     data object Starting : Screen
     data class SignIn(val mfaToken: String? = null, val hint: String? = null) : Screen
-    data object Rooms : Screen
     data class Chat(val room: String) : Screen
     data class Locked(val then: Screen) : Screen
     data object Tickets : Screen
@@ -35,6 +35,8 @@ sealed interface Screen {
 }
 
 data class ChatState(
+    /** The room these messages are from: going back to the same room keeps them on screen while it refreshes. */
+    val room: String = "",
     val messages: List<Message> = emptyList(),
     val roles: Map<String, String> = emptyMap(),
     val loading: Boolean = true,
@@ -82,6 +84,10 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private var afterRecheck: (suspend () -> Unit)? = null
     @Volatile private var touched = false
     private var questionsNext = false
+
+    // T-0434: as on the website, the Chat tab opens straight into a room: the last one opened, kept on this phone.
+    private val uiPrefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
+    private fun chatRoom(): String = WebLook.roomToOpen(uiPrefs.getString("lastRoom", null), _ui.value.rooms)
 
     init {
         if (vault.read() == null) show(Screen.SignIn()) else start()
@@ -148,6 +154,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         presence?.cancel()
         Push.signedOut(getApplication<Application>()) // no more pushes for this session, and its notifications leave the screen
         vault.clear()
+        uiPrefs.edit().remove("lastRoom").apply() // the next person to sign in starts in #general
         _ui.value = UiState(screen = Screen.SignIn())
     }
 
@@ -161,8 +168,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     fun unlock(password: String) = work {
         api.unlock(password)
-        val then = (_ui.value.screen as? Screen.Locked)?.then ?: Screen.Rooms
-        _ui.update { it.copy(screen = then, busy = false, error = null) }
+        val then = (_ui.value.screen as? Screen.Locked)?.then ?: Screen.Chat(chatRoom())
+        _ui.update {
+            val fresh = then is Screen.Chat && it.chat.room != then.room // never mix two rooms' messages
+            it.copy(screen = then, busy = false, error = null, chat = if (fresh) ChatState(room = (then as Screen.Chat).room) else it.chat)
+        }
         listen()
         (then as? Screen.Chat)?.let { refreshChat(it.room) }
         if (then == Screen.Questions) refreshAsks()
@@ -203,11 +213,14 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private fun start() = work {
         val me = api.me()
         val rooms = api.rooms()
-        val first = if (questionsNext) Screen.Questions else Screen.Rooms
+        _ui.update { it.copy(me = me.username, rooms = rooms) }
+        val first = if (questionsNext) Screen.Questions else Screen.Chat(chatRoom())
         questionsNext = false
-        _ui.update { it.copy(me = me.username, rooms = rooms, screen = first, busy = false, error = null) }
+        val room = (first as? Screen.Chat)?.room
+        _ui.update { it.copy(screen = first, chat = if (room != null) ChatState(room = room) else it.chat, busy = false, error = null) }
         listen()
         if (first == Screen.Questions) refreshAsks()
+        if (room != null) refreshChat(room)
     }
 
     private fun listen() {
@@ -249,9 +262,13 @@ class AppState(app: Application) : AndroidViewModel(app) {
     }
 
     fun openRoom(room: String) {
-        _ui.update { it.copy(screen = Screen.Chat(room), chat = ChatState(), error = null) }
+        uiPrefs.edit().putString("lastRoom", room).apply()
+        _ui.update { it.copy(screen = Screen.Chat(room), chat = if (it.chat.room == room) it.chat else ChatState(room = room), error = null) }
         work { refreshChat(room) }
     }
+
+    /** The Chat tab: the last room opened (#general the first time). */
+    fun openChat() = openRoom(chatRoom())
 
     /** A tap on a notification about an agent's question. Never skips sign-in or the screen lock. */
     fun openQuestions() {
@@ -265,9 +282,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     fun back() {
         when (_ui.value.screen) {
-            is Screen.Chat -> show(Screen.Rooms)
             is Screen.TicketOpen -> show(Screen.Tickets)
-            Screen.Tickets, Screen.Questions, Screen.Settings -> show(Screen.Rooms)
+            Screen.Tickets, Screen.Questions, Screen.Settings -> openChat()
             Screen.DrivingOff -> show(Screen.Settings)
             else -> Unit
         }

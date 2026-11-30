@@ -6,8 +6,7 @@ This repository includes the following work by others, under its own licence.
 
 - **Source:** Google's Material Icons, https://github.com/google/material-design-icons
 - **Licence:** Apache License, Version 2.0 (full text below)
-- **What is used:** the path data of six icons (chat_bubble_outline, confirmation_number (outlined), help_outline,
-  lock_outline, settings and arrow_back) in the Android app, in
+- **What is used:** the path data of three icons (lock_outline, settings and arrow_back) in the Android app, in
   `native/android/app/src/main/java/com/ghostporttechnologies/chamber/ui/Icons.kt`. The app draws them in one colour
   and tints them where they are shown.
 

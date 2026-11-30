@@ -46,6 +46,13 @@
   The icons are from Google's Material Icons (Apache License 2.0), credited with the licence text in NOTICES.md.
 - The app names itself (T-0428): every request says "Chamber-Android/" and the app's version, so Chamber's
   "new sign-in" email no longer shows "okhttp/4.12.0". Nothing about the phone or the person is in it.
+- Looks like the website (T-0434, third phone test, 29 Nov: "looks like its own app"): the app now copies Chamber's
+  website at phone width instead of looking like a standard Android app. All text is in the monospace font at the
+  website's sizes. The website's header (☰, CHAMBER, the room, Lock, Settings) and its tabs sit across the top, in place
+  of the bottom bar. Rooms open from ☰ in a panel from the left, and the Chat tab opens straight into the last room.
+  Chat is in flat rows with the website's avatars and colours, grouping, day dividers and "mentions you" mark.
+  Tickets sit in the website's panels and cards, and buttons, input boxes and dialogs are the website's.
+  The tab icons are gone, so NOTICES.md now lists three icons.
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,
   then priority, then whatever has waited longest; each card shows how long it has waited and the first line of what
   it asks. "Your to-dos" (approved steps for a person) and "Agents' work" are kept apart. Approving still happens

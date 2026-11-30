@@ -7,8 +7,11 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Chamber's own palette (public/index.html :root), so the native app looks like Chamber. */
 object ChamberColors {
@@ -29,6 +32,10 @@ object ChamberColors {
     val DangerSoft = Color(0xFF2D1E1D) // --danger-soft: Danger at 12% over Surface
     val Warn = Color(0xFFFFAB40)
     val Info = Color(0xFF6AB0FF)
+    val Human = Color(0xFFFFB347) // --human: a person's name in chat, where agents' names are green
+    val DiffAdd = Color(0xFF7EE787)
+    val DiffDel = Color(0xFFFFA198)
+    val DiffHunk = Color(0xFF79C0FF)
 }
 
 // Every colour Material uses is set: one left out falls back to Material's purple (the 28 Nov phone test's lavender tab bar).
@@ -55,19 +62,18 @@ private val Dark = darkColorScheme(
     surfaceContainerHighest = ChamberColors.Surface3,
 )
 
-// Chamber on the web is set in a monospace font; here headings, labels and buttons are, and longer text stays easy to read.
+// T-0434: like the website, every piece of text is in the phone's monospace font, at the website's sizes (body 13,
+// small 11–12, headings 15). The website names JetBrains Mono but loads no font file, so a phone shows its own monospace.
 private val Mono = FontFamily.Monospace
-private val Type = Typography().run {
-    copy(
-        headlineSmall = headlineSmall.copy(fontFamily = Mono),
-        titleLarge = titleLarge.copy(fontFamily = Mono),
-        titleMedium = titleMedium.copy(fontFamily = Mono),
-        titleSmall = titleSmall.copy(fontFamily = Mono),
-        labelLarge = labelLarge.copy(fontFamily = Mono),
-        labelMedium = labelMedium.copy(fontFamily = Mono),
-        labelSmall = labelSmall.copy(fontFamily = Mono),
-    )
-}
+private fun mono(size: Int, line: Double = 1.5, weight: FontWeight = FontWeight.Normal) =
+    TextStyle(fontFamily = Mono, fontSize = size.sp, lineHeight = (size * line).sp, fontWeight = weight, letterSpacing = 0.sp)
+private val Type = Typography(
+    displayLarge = mono(30, 1.25, FontWeight.Bold), displayMedium = mono(26, 1.25, FontWeight.Bold), displaySmall = mono(22, 1.25, FontWeight.Bold),
+    headlineLarge = mono(22, 1.3, FontWeight.Bold), headlineMedium = mono(20, 1.3, FontWeight.Bold), headlineSmall = mono(18, 1.3, FontWeight.Bold),
+    titleLarge = mono(15, 1.4, FontWeight.Bold), titleMedium = mono(13, 1.4, FontWeight.Bold), titleSmall = mono(12, 1.4, FontWeight.Bold),
+    bodyLarge = mono(13), bodyMedium = mono(12), bodySmall = mono(11),
+    labelLarge = mono(13, 1.3), labelMedium = mono(11, 1.3), labelSmall = mono(10, 1.3),
+)
 
 // The web's corners: 4, 6 and 10 px.
 private val Corners = Shapes(

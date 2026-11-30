@@ -79,6 +79,8 @@ data class Message(
     val edited: Boolean = false,
     val attachments: List<Attachment> = emptyList(),
     val reactions: Map<String, List<String>> = emptyMap(),
+    /** Who the message @mentions, as Chamber worked it out: a message that names you is marked, as on the web (T-0434). */
+    val mentions: List<String> = emptyList(),
 )
 
 @Serializable
