@@ -53,6 +53,14 @@
   Chat is in flat rows with the website's avatars and colours, grouping, day dividers and "mentions you" mark.
   Tickets sit in the website's panels and cards, and buttons, input boxes and dialogs are the website's.
   The tab icons are gone, so NOTICES.md now lists three icons.
+- Chat like the website, part two (T-0444, fourth phone test, 30 Nov): the Questions tab is gone, and agents'
+  questions show above the message box in every room, as on the website, with the whole request, the time left,
+  Allow once (fingerprint or PIN) and Deny. A room opens on its newest message with no scrolling through its history.
+  New messages follow only if you were already at the newest, otherwise a "New messages ↓" pill shows, and each room
+  keeps its place. Messages are formatted as on the website: bold, italic, code and code blocks (diffs in colour),
+  lists, quotes, tables, links that open only when tapped and always show their address, ticket numbers that open
+  the ticket, and @mentions. Long messages are cut with "more". The gear opens the website's menu (Settings,
+  I'm driving now, Help, Lock now, Sign out), and Lock stays one tap away in the header.
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,
   then priority, then whatever has waited longest; each card shows how long it has waited and the first line of what
   it asks. "Your to-dos" (approved steps for a person) and "Agents' work" are kept apart. Approving still happens

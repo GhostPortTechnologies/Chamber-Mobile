@@ -144,6 +144,8 @@ data class Ask(
     val canAnswer: Boolean = false,
     val ticket: String? = null,
     val msgId: String? = null,
+    /** The room the question was asked in: shown when it isn't the room on screen (T-0444). */
+    val room: String = "",
 )
 
 @Serializable

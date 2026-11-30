@@ -32,6 +32,7 @@ object ChamberColors {
     val DangerSoft = Color(0xFF2D1E1D) // --danger-soft: Danger at 12% over Surface
     val Warn = Color(0xFFFFAB40)
     val Info = Color(0xFF6AB0FF)
+    val AccentLine = Color(0xFF167B4B) // --accent-line: 38% accent, 62% line (#232A26), the border of a question
     val Human = Color(0xFFFFB347) // --human: a person's name in chat, where agents' names are green
     val DiffAdd = Color(0xFF7EE787)
     val DiffDel = Color(0xFFFFA198)

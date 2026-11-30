@@ -83,6 +83,32 @@ object WebLook {
         }
     }
 
+    /** The website's askLeft: "1:05" from a minute up, else "45s"; never below 0. */
+    fun askLeft(expiresAt: Long, now: Long): String {
+        val s = maxOf(0L, Math.round((expiresAt - now) / 1000.0))
+        return if (s >= 60) "${s / 60}:${(s % 60).toString().padStart(2, '0')}" else "${s}s"
+    }
+
+    /** What the chat does when its list grows (T-0444). */
+    sealed interface Follow {
+        /** You were reading the newest message: the new ones scroll into view. */
+        data object Newest : Follow
+        /** You had scrolled up to read: stay there, and a "New messages ↓" pill counts what came in. */
+        data class Pill(val added: Int) : Follow
+        /** Nothing new (an edit, a reaction, a refresh). */
+        data object Stay : Follow
+    }
+
+    /**
+     * [atNewest]: the newest message was at the very bottom of the screen when the new ones came, not even one message
+     * scrolled up (the review of T-0444).
+     */
+    fun follow(prevCount: Int, newCount: Int, atNewest: Boolean): Follow = when {
+        newCount <= prevCount -> Follow.Stay
+        atNewest -> Follow.Newest
+        else -> Follow.Pill(newCount - prevCount)
+    }
+
     /**
      * The room the Chat tab opens: the last one opened, if it still exists; else #general; else the first room by name;
      * else "general" (the list isn't loaded yet).

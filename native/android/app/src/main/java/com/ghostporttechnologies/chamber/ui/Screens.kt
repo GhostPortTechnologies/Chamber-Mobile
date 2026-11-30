@@ -3,6 +3,15 @@ package com.ghostporttechnologies.chamber.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
+import com.ghostporttechnologies.chamber.push.AskRules
+import com.ghostporttechnologies.chamber.data.ChamberText
+import com.ghostporttechnologies.chamber.data.Ask
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -195,7 +205,7 @@ fun LockedScreen(me: String, busy: Boolean, error: String?, onUnlock: (String) -
 
 /**
  * The Chat tab, as the website draws it on a phone: the header (☰ opens the rooms panel), the tabs, the conversation
- * in flat rows, and the message box.
+ * in flat rows, agents' questions above the message box, and the message box.
  */
 @Composable
 fun ChatScreen(
@@ -203,12 +213,19 @@ fun ChatScreen(
     rooms: Map<String, Room>,
     room: String,
     chat: ChatState,
+    asks: List<Ask>,
+    asksProblem: String?,
+    places: ChatPlaces,
+    busy: Boolean,
     error: String?,
-    waiting: Int,
+    notice: String?,
     onTab: (Tab) -> Unit,
     onOpenRoom: (String) -> Unit,
     onLock: () -> Unit,
-    onSettings: () -> Unit,
+    gear: GearMenu,
+    onTicket: (String) -> Unit,
+    onAllow: (Ask) -> Unit,
+    onDeny: (Ask) -> Unit,
     onSend: (String, () -> Unit) -> Unit,
 ) {
     val title = rooms[room]?.label(room, me) ?: "#$room"
@@ -229,12 +246,23 @@ fun ChatScreen(
         },
     ) {
         Column(Modifier.fillMaxSize().background(ChamberColors.Bg).imePadding()) {
-            WebHeader(title, onMenu = { scope.launch { drawer.open() } }, onLock = onLock, onSettings = onSettings)
-            TopTabs(Tab.Chat, waiting, onTab)
-            Conversation(me, chat, Modifier.weight(1f))
+            WebHeader(title, onMenu = { scope.launch { drawer.open() } }, onLock = onLock, gear = gear)
+            TopTabs(Tab.Chat, onTab, asks.size)
+            key(room) { Conversation(me, room, chat, places, onTicket, Modifier.weight(1f)) }
+            if (asksProblem != null) Text(asksProblem, color = ChamberColors.Danger, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            AskBar(asks, room, rooms, me, busy, onAllow, onDeny, onTicket)
+            if (notice != null) Text(notice, color = ChamberColors.Accent, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             Composer(room, title, chat.sending, error, onSend)
         }
     }
+}
+
+/**
+ * Where you were in each room: the message at the bottom of the screen and how far it was scrolled. Kept for as long as
+ * the app runs, so opening a ticket or Settings and coming back lands where you left the chat (T-0444).
+ */
+class ChatPlaces {
+    internal val byRoom = mutableMapOf<String, Pair<String, Int>>()
 }
 
 /** The website's sidebar, as a panel from the left: rooms, then direct messages, each by name. */
@@ -275,15 +303,62 @@ private fun LazyListScope.roomGroup(key: String, title: String, group: List<Trip
     }
 }
 
+
+/**
+ * The conversation. The list is built from the bottom up (newest first, drawn upside down), as chat apps do, so a
+ * room opens on its newest message at once instead of scrolling through its history (T-0444). New messages scroll
+ * into view only if you were reading the newest; otherwise a "New messages ↓" pill counts them.
+ */
 @Composable
-private fun Conversation(me: String, chat: ChatState, modifier: Modifier) {
+private fun Conversation(me: String, room: String, chat: ChatState, places: ChatPlaces, onTicket: (String) -> Unit, modifier: Modifier) {
     val zone = remember { ZoneId.systemDefault() }
     val rows = remember(chat.messages) { WebLook.rows(chat.messages, zone) }
+    val shown = remember(rows) { rows.asReversed() } // index 0 is the newest
     val byId = remember(chat.messages) { chat.messages.associateBy { it.id } }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } } // "2m ago" keeps up, as on the web
     val list = rememberLazyListState()
-    LaunchedEffect(rows.size) { if (rows.isNotEmpty()) list.animateScrollToItem(rows.size - 1) }
+    val scope = rememberCoroutineScope()
+    var ready by remember { mutableStateOf(false) }
+    var prevCount by remember { mutableIntStateOf(0) }
+    var prevNewest by remember { mutableStateOf<String?>(null) }
+    var unseen by remember { mutableIntStateOf(0) }
+    val nearPx = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val latest by rememberUpdatedState(shown)
+    LaunchedEffect(shown.size) {
+        val n = shown.size
+        if (n == 0) return@LaunchedEffect
+        if (!ready) {
+            // First time this room has messages on screen: back to where you left it, else stay on the newest.
+            places.byRoom[room]?.let { (id, offset) -> shown.indexOfFirst { it.message.id == id }.takeIf { it >= 0 }?.let { list.scrollToItem(it, offset) } }
+            ready = true
+        } else {
+            // On the newest = the message at the very bottom of the screen is the one that was newest before (scrolled
+            // at most a few pixels), or one of the new ones already. Worked out by message, not by position, so it is
+            // right whether or not the list has laid out the new messages yet.
+            val bottom = list.layoutInfo.visibleItemsInfo.minByOrNull { it.index }
+            val arrived = shown.take(n - prevCount).map { it.message.id }.toSet()
+            val atNewest = bottom != null &&
+                ((bottom.key == prevNewest && list.firstVisibleItemScrollOffset <= nearPx) || (bottom.key as? String)?.let { it in arrived } == true)
+            when (val f = WebLook.follow(prevCount, n, atNewest)) {
+                WebLook.Follow.Newest -> list.animateScrollToItem(0)
+                is WebLook.Follow.Pill -> unseen += f.added
+                WebLook.Follow.Stay -> Unit
+            }
+        }
+        prevCount = n
+        prevNewest = shown.firstOrNull()?.message?.id
+    }
+    LaunchedEffect(list) { snapshotFlow { list.firstVisibleItemIndex == 0 }.collect { if (it) unseen = 0 } }
+    DisposableEffect(Unit) {
+        onDispose {
+            // Leaving the room: remember the place, unless you were on the newest (then the next visit opens there).
+            val at = list.firstVisibleItemIndex
+            val row = latest.getOrNull(at)
+            if (at > 0 && row != null) places.byRoom[room] = row.message.id to list.firstVisibleItemScrollOffset
+            else places.byRoom.remove(room)
+        }
+    }
     Box(modifier.fillMaxWidth()) {
         when {
             chat.loading && chat.messages.isEmpty() -> CircularProgressIndicator(
@@ -291,11 +366,24 @@ private fun Conversation(me: String, chat: ChatState, modifier: Modifier) {
             )
             chat.messages.isEmpty() -> Dim("No messages here yet.", Modifier.align(Alignment.Center), size = 12, center = true)
         }
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp)) {
-            items(rows, key = { it.message.id }) { row ->
-                row.dayAbove?.let { DayDivider(WebLook.dayLabel(it, now, zone)) }
-                MessageRow(row.message, chat.roles[row.message.username], me, row.continues, now, zone, byId)
+        LazyColumn(
+            Modifier.fillMaxSize(), state = list, reverseLayout = true,
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 10.dp),
+        ) {
+            items(shown, key = { it.message.id }) { row ->
+                Column {
+                    row.dayAbove?.let { DayDivider(WebLook.dayLabel(it, now, zone)) }
+                    MessageRow(row.message, chat.roles[row.message.username], me, row.continues, now, zone, byId, onTicket)
+                }
             }
+        }
+        if (unseen > 0) {
+            Text(
+                "New messages ↓", color = ChamberColors.AccentInk, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).clip(RoundedCornerShape(50))
+                    .background(ChamberColors.Accent).clickable(role = Role.Button) { scope.launch { list.animateScrollToItem(0) } }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
         }
     }
 }
@@ -305,7 +393,9 @@ private fun Conversation(me: String, chat: ChatState, modifier: Modifier) {
  * text under them. A message that continues the one before shows only its text.
  */
 @Composable
-private fun MessageRow(m: Message, role: String?, me: String, continues: Boolean, now: Long, zone: ZoneId, byId: Map<String, Message>) {
+private fun MessageRow(
+    m: Message, role: String?, me: String, continues: Boolean, now: Long, zone: ZoneId, byId: Map<String, Message>, onTicket: (String) -> Unit,
+) {
     if (m.type == "system") {
         Text(
             m.text, fontSize = 12.sp, fontStyle = FontStyle.Italic, color = ChamberColors.TextDim, textAlign = TextAlign.Center,
@@ -319,8 +409,7 @@ private fun MessageRow(m: Message, role: String?, me: String, continues: Boolean
     Row(
         Modifier.fillMaxWidth().padding(top = if (continues) 0.dp else 8.dp)
             .then(if (mentioned) Modifier.clip(RoundedCornerShape(6.dp)).background(ChamberColors.AccentSoft).leftBar(ChamberColors.Accent) else Modifier)
-            .padding(horizontal = 4.dp, vertical = if (continues) 1.dp else 5.dp)
-            .semantics(mergeDescendants = true) {},
+            .padding(horizontal = 4.dp, vertical = if (continues) 1.dp else 5.dp),
     ) {
         Box(Modifier.width(28.dp).padding(top = 2.dp)) { if (!continues) Avatar(m.username, human) }
         Spacer(Modifier.width(10.dp))
@@ -353,10 +442,55 @@ private fun MessageRow(m: Message, role: String?, me: String, continues: Boolean
             when {
                 m.deleted -> Text("message deleted", color = ChamberColors.TextFaint, fontStyle = FontStyle.Italic)
                 m.type == "status" -> Text(m.text, color = ChamberColors.TextDim, fontStyle = FontStyle.Italic)
-                else -> Text(m.text, color = ChamberColors.Text)
+                else -> MessageText(m.id, m.text, me, onTicket, fadeTo = if (mentioned) ChamberColors.AccentSoft else ChamberColors.Bg)
             }
             if (m.edited && !m.deleted) Text("(edited)", fontSize = 10.sp, color = ChamberColors.TextFaint)
             m.attachments.forEach { Text("📎 ${it.name}", fontSize = 12.sp, color = ChamberColors.TextDim) }
+        }
+    }
+}
+
+/**
+ * Agents' questions, above the message box as on the website (#ask-bar, T-0188; T-0444 replaces the Questions tab).
+ * Every waiting question shows in every room, so none is missed; one from another room names its room. The whole
+ * request is always on screen before Allow once, which asks for the fingerprint or PIN.
+ */
+@Composable
+private fun AskBar(
+    asks: List<Ask>, room: String, rooms: Map<String, Room>, me: String, busy: Boolean,
+    onAllow: (Ask) -> Unit, onDeny: (Ask) -> Unit, onTicket: (String) -> Unit,
+) {
+    if (asks.isEmpty()) return
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1_000); now = System.currentTimeMillis() } } // the countdown, as on the web
+    val waiting = asks.filter { it.expiresAt > now }
+    if (waiting.isEmpty()) return
+    val shape = RoundedCornerShape(10.dp)
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp / 2).dp)
+            .verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        waiting.forEach { a ->
+            val command = a.tool == "Bash"
+            Column(
+                Modifier.fillMaxWidth().clip(shape).border(1.dp, ChamberColors.AccentLine, shape).padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(AskRules.visible(a.agent, 40)) }
+                    a.ticket?.let { id -> append(" (working on "); append(runsText(listOf(ChamberText.Run(id, ticket = id)), onTicket)); append(")") }
+                    append(if (command) " asks to run this command:" else " asks to do this:")
+                    if (a.room.isNotEmpty() && a.room != room) append(" · in " + (rooms[a.room]?.label(a.room, me) ?: "#" + a.room))
+                })
+                // The whole request, wrapped, never cut: the person reads everything they allow.
+                CodeBox(AskRules.visible(AskRules.command(a.summary), Int.MAX_VALUE))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WebButton("Allow once", { onAllow(a) }, kind = ButtonKind.Primary, small = true, enabled = !busy)
+                    WebButton("Deny", { onDeny(a) }, kind = ButtonKind.Danger, small = true, enabled = !busy)
+                    Dim("${a.id} · no answer in ${WebLook.askLeft(a.expiresAt, now)} means no", Modifier.weight(1f), size = 11)
+                }
+            }
         }
     }
 }

@@ -48,7 +48,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ghostporttechnologies.chamber.ui.ChamberTheme
 import com.ghostporttechnologies.chamber.ui.ChatScreen
 import com.ghostporttechnologies.chamber.ui.LockedScreen
-import com.ghostporttechnologies.chamber.ui.QuestionsScreen
+import com.ghostporttechnologies.chamber.ui.ChatPlaces
+import com.ghostporttechnologies.chamber.ui.GearMenu
 import com.ghostporttechnologies.chamber.ui.RecheckDialog
 import com.ghostporttechnologies.chamber.ui.Tab
 import com.ghostporttechnologies.chamber.ui.TicketScreen
@@ -125,10 +126,22 @@ class MainActivity : FragmentActivity() {
                         when (tab) {
                             Tab.Chat -> state.openChat()
                             Tab.Tickets -> state.tab(Screen.Tickets)
-                            Tab.Questions -> state.tab(Screen.Questions)
                         }
                     }
-                    val openSettings = { state.tab(Screen.Settings) }
+                    // T-0444: the gear opens the website's menu. "I'm driving now" is in it too, so driving mode stays
+                    // as close as it was (the owner's ask, 30 Nov: keep the lock and drive functions easily accessible).
+                    val gear = GearMenu(
+                        onSettings = { state.tab(Screen.Settings) },
+                        onLock = state::lockNow,
+                        onSignOut = state::signOut,
+                        onDrivingNow = if (drive.off) null else { { changeDrive(DriveRules::drivingByHand) } },
+                    )
+                    val chatPlaces = remember { ChatPlaces() } // each room's place, kept while the app runs
+                    val allow: (com.ghostporttechnologies.chamber.data.Ask) -> Unit = { ask ->
+                        confirmItsYou("Allow ${AskRules.visible(ask.agent, 40)} once?", AskRules.visible(AskRules.command(ask.summary), 120)) { problem ->
+                            if (problem == null) state.answer(ask, true) else state.say(problem)
+                        }
+                    }
                     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     if (signedIn && pausedInVehicle) DrivingPausedBanner()
                     if (signedIn && ui.offline && !driving) OfflineBanner()
@@ -177,7 +190,7 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                             Screen.Tickets -> TicketsScreen(ui.tickets, ui.error, ui.notice, ui.closedShown, state::showClosed,
-                                ui.asks.size, onTab, state::lockNow, openSettings, state::openTicket)
+                                ui.asks.size, onTab, state::lockNow, gear, state::openTicket)
                             is Screen.TicketOpen -> {
                                 BackHandler(onBack = state::back)
                                 TicketScreen(ui.open, ui.busy, ui.error, ui.notice, state::back,
@@ -190,17 +203,11 @@ class MainActivity : FragmentActivity() {
                                     },
                                     onReject = { reason -> state.decide(false, reason) })
                             }
-                            Screen.Questions -> QuestionsScreen(ui.asks, ui.busy, ui.error, ui.notice, onTab, state::lockNow, openSettings,
-                                onAllow = { ask ->
-                                    confirmItsYou("Allow ${AskRules.visible(ask.agent, 40)} once?", AskRules.visible(AskRules.command(ask.summary), 120)) { problem ->
-                                        if (problem == null) state.answer(ask, true) else state.say(problem)
-                                    }
-                                },
-                                onDeny = { ask -> state.answer(ask, false) })
                             is Screen.Locked -> LockedScreen(ui.me, ui.busy, ui.error, state::unlock, state::signOut)
-                            // A tab, like Tickets and Questions: Back leaves Chamber (or closes the rooms panel).
-                            is Screen.Chat -> ChatScreen(ui.me, ui.rooms, screen.room, ui.chat, ui.error, ui.asks.size, onTab,
-                                state::openRoom, state::lockNow, openSettings, state::send)
+                            // A tab, like Tickets: Back leaves Chamber (or closes the rooms panel).
+                            is Screen.Chat -> ChatScreen(ui.me, ui.rooms, screen.room, ui.chat, ui.asks, ui.asksProblem, chatPlaces, ui.busy, ui.error, ui.notice,
+                                onTab, state::openRoom, state::lockNow, gear, { id -> state.openTicket(id, screen.room) },
+                                onAllow = allow, onDeny = { ask -> state.answer(ask, false) }, onSend = state::send)
                         }
                         }
                     }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -40,12 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.ghostporttechnologies.chamber.TicketView
-import com.ghostporttechnologies.chamber.data.Ask
 import com.ghostporttechnologies.chamber.data.Ticket
 import com.ghostporttechnologies.chamber.data.TicketQueue
 import com.ghostporttechnologies.chamber.push.AskRules
-import java.text.DateFormat
-import java.util.Date
 
 // As on the web: critical in red, high in amber, normal dimmed, low fainter.
 private fun priorityColor(priority: String): Color = when (priority) {
@@ -73,13 +68,13 @@ private fun statusLabel(s: String) = when (s) {
 @Composable
 fun TicketsScreen(
     tickets: List<Ticket>, error: String?, notice: String?, showDone: Boolean, onShowDone: (Boolean) -> Unit,
-    waiting: Int, onTab: (Tab) -> Unit, onLock: () -> Unit, onSettings: () -> Unit, onOpen: (String) -> Unit,
+    questions: Int, onTab: (Tab) -> Unit, onLock: () -> Unit, gear: GearMenu, onOpen: (String) -> Unit,
 ) {
     val queue = remember(tickets) { TicketQueue.arrange(tickets) }
     val now = System.currentTimeMillis()
     Column(Modifier.fillMaxSize()) {
-        WebHeader(null, onLock = onLock, onSettings = onSettings)
-        TopTabs(Tab.Tickets, waiting, onTab)
+        WebHeader(null, onLock = onLock, gear = gear)
+        TopTabs(Tab.Tickets, onTab, questions)
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(8.dp),
@@ -142,21 +137,6 @@ private fun TicketCard(t: Ticket, now: Long, onOpen: () -> Unit) {
             t.assignee?.let { "worked by $it" },
             if (t.status == "proposed") "from ${t.proposedBy}" else statusLabel(t.status),
         ).joinToString(" · "), fontSize = 10.sp, color = ChamberColors.TextDim)
-    }
-}
-
-/** A diff in the website's colours: added lines green, removed red, hunk headers blue. */
-private fun diffText(diff: String): AnnotatedString = buildAnnotatedString {
-    diff.lineSequence().forEachIndexed { i, line ->
-        if (i > 0) append("\n")
-        val color = when {
-            line.startsWith("+++") || line.startsWith("---") -> ChamberColors.TextDim
-            line.startsWith("+") -> ChamberColors.DiffAdd
-            line.startsWith("-") -> ChamberColors.DiffDel
-            line.startsWith("@@") -> ChamberColors.DiffHunk
-            else -> ChamberColors.Text
-        }
-        withStyle(SpanStyle(color = color)) { append(line) }
     }
 }
 
@@ -229,36 +209,6 @@ fun TicketScreen(view: TicketView, busy: Boolean, error: String?, notice: String
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WebButton("Reject", { onReject(reason.trim()); rejecting = false }, kind = ButtonKind.Danger, enabled = !busy && reason.isNotBlank())
                         WebButton("Cancel", { rejecting = false }, kind = ButtonKind.Ghost)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun QuestionsScreen(
-    asks: List<Ask>, busy: Boolean, error: String?, notice: String?,
-    onTab: (Tab) -> Unit, onLock: () -> Unit, onSettings: () -> Unit, onAllow: (Ask) -> Unit, onDeny: (Ask) -> Unit,
-) {
-    Column(Modifier.fillMaxSize()) {
-        WebHeader(null, onLock = onLock, onSettings = onSettings)
-        TopTabs(Tab.Questions, asks.size, onTab)
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (error != null || notice != null) item { Column { ErrorLine(error); Notice(notice) } }
-            if (asks.isEmpty()) item { Dim("No agent is waiting for an answer.", Modifier.padding(8.dp), size = 12) }
-            items(asks, key = { it.id }) { a ->
-                val command = a.tool == "Bash"
-                WebPanel {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${AskRules.visible(a.agent, 40)} asks: " + if (command) "may I run this command?" else "may I do this?", fontWeight = FontWeight.Bold)
-                        Dim("${a.id}${a.ticket?.let { " · $it" } ?: ""} · no answer by ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(a.expiresAt))} means no", size = 10)
-                        // The whole request, wrapped, never cut: the person reads everything they allow.
-                        CodeBox(AskRules.visible(AskRules.command(a.summary), Int.MAX_VALUE))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            WebButton("Allow once", { onAllow(a) }, kind = ButtonKind.Primary, enabled = !busy)
-                            WebButton("Deny", { onDeny(a) }, kind = ButtonKind.Danger, enabled = !busy)
-                        }
                     }
                 }
             }

@@ -79,6 +79,22 @@ class WebLookTest {
         assertEquals("Nov 6, 2025, 22:14", WebLook.timeAgo(at("2025-11-06T22:14:00Z"), now, utc, us))
     }
 
+    @Test fun questionCountdownAsOnTheWebsite() {
+        val now = 1_000_000L
+        assertEquals("1:05", WebLook.askLeft(now + 65_000, now))
+        assertEquals("1:00", WebLook.askLeft(now + 60_000, now))
+        assertEquals("1:00", WebLook.askLeft(now + 59_600, now)) // rounded, as Math.round does on the web
+        assertEquals("45s", WebLook.askLeft(now + 45_000, now))
+        assertEquals("0s", WebLook.askLeft(now - 5_000, now)) // never below zero
+    }
+
+    @Test fun newMessagesScrollIntoViewOnlyFromTheNewest() {
+        assertEquals(WebLook.Follow.Stay, WebLook.follow(10, 10, true)) // an edit or a refresh: nothing new
+        assertEquals(WebLook.Follow.Newest, WebLook.follow(10, 12, true)) // you were on the newest message
+        assertEquals(WebLook.Follow.Pill(2), WebLook.follow(10, 12, false)) // scrolled up, even by one: stay, and count them
+        assertEquals(WebLook.Follow.Stay, WebLook.follow(12, 11, false)) // one was removed
+    }
+
     @Test fun mentionsOfMeIgnoreCase() {
         val m = Message(id = "m", username = "review-bot", mentions = listOf("Ana"))
         assertTrue(WebLook.mentionsMe(m, "ana"))

@@ -80,6 +80,15 @@ class DataTest {
         assertEquals("#plain", ChamberJson.decodeFromString<RoomsReply>("""{"rooms":{"plain":{}}}""").rooms.getValue("plain").label("plain", "A"))
     }
 
+    @Test fun aQuestionKnowsItsRoom() {
+        // Chamber sends the whole question, room included (server.js, GET /api/asks); the chat names another room's question.
+        val ask = ChamberJson.decodeFromString<com.ghostporttechnologies.chamber.data.AsksReply>(
+            """{"asks":[{"id":"A-7","agent":"bot","tool":"Bash","summary":"ls","status":"waiting","expiresAt":5,"canAnswer":true,"room":"ops"}]}""",
+        ).asks.single()
+        assertEquals("ops", ask.room)
+        assertEquals("", ChamberJson.decodeFromString<com.ghostporttechnologies.chamber.data.AsksReply>("""{"asks":[{"id":"A-8"}]}""").asks.single().room)
+    }
+
     @Test fun errorsArePeoplesWords() {
         assertEquals("Wrong email/username or password.", ChamberApi.errorText(401, """{"error":"Wrong email/username or password."}"""))
         assertEquals("You're signed out. Sign in again.", ChamberApi.errorText(401, "not json"))

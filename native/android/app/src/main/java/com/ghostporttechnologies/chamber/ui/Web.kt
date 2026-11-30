@@ -1,5 +1,6 @@
 package com.ghostporttechnologies.chamber.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +46,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -62,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.ghostporttechnologies.chamber.data.CHAMBER_ORIGIN
 import com.ghostporttechnologies.chamber.data.WebLook
 
 /*
@@ -105,8 +109,19 @@ fun WebIconButton(icon: ImageVector?, label: String, onClick: () -> Unit, glyph:
 }
 
 /**
+ * What the gear opens: the website's menu (T-0444). [onDrivingNow] is null while driving mode is switched off.
+ * Lock now is in the menu as on the website, and Lock also stays one tap away in the header (the owner's ask, 30 Nov).
+ */
+class GearMenu(
+    val onSettings: () -> Unit,
+    val onLock: () -> Unit,
+    val onSignOut: () -> Unit,
+    val onDrivingNow: (() -> Unit)?,
+)
+
+/**
  * The website's header: 50 tall, #101412, a line under it. ☰ (or Back), "CHAMBER" in green, the room or page name,
- * then Lock and Settings.
+ * then Lock and the gear.
  */
 @Composable
 fun WebHeader(
@@ -114,7 +129,7 @@ fun WebHeader(
     onMenu: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     onLock: (() -> Unit)? = null,
-    onSettings: (() -> Unit)? = null,
+    gear: GearMenu? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().height(50.dp).background(ChamberColors.Surface).bottomLine().padding(horizontal = 4.dp),
@@ -134,27 +149,73 @@ fun WebHeader(
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp),
         )
         onLock?.let { WebIconButton(ChamberIcons.Lock, "Lock Chamber now", it) }
-        onSettings?.let { WebIconButton(ChamberIcons.Settings, "Settings", it) }
+        gear?.let { GearButton(it) }
     }
 }
 
-enum class Tab(val label: String) { Chat("Chat"), Tickets("Tickets"), Questions("Questions") }
+/** The gear and the website's menu under it: 280 wide, #101412, a #303934 border, 10 corners. */
+@Composable
+private fun GearButton(menu: GearMenu) {
+    var open by remember { mutableStateOf(false) }
+    val links = LocalUriHandler.current
+    Box {
+        WebIconButton(ChamberIcons.Settings, "Settings and account", { open = true })
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            modifier = Modifier.width(280.dp),
+            shape = R10,
+            containerColor = ChamberColors.Surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 12.dp,
+            border = BorderStroke(1.dp, ChamberColors.LineStrong),
+        ) {
+            MenuRow("Settings", "driving, notifications, account") { open = false; menu.onSettings() }
+            menu.onDrivingNow?.let { driving -> MenuRow("I'm driving now", "holds everything until you stop") { open = false; driving() } }
+            MenuRow("Help", "guide") { open = false; runCatching { links.openUri("$CHAMBER_ORIGIN/help") } }
+            MenuLine()
+            MenuRow("Lock now", "asks for your password") { open = false; menu.onLock() }
+            MenuRow("Sign out", null) { open = false; menu.onSignOut() }
+        }
+    }
+}
+
+/** One menu row as the website's .mi: 12 text, its note dimmed at the right. */
+@Composable
+private fun MenuRow(label: String, note: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 6.dp).clip(R6)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, fontSize = 12.sp, color = ChamberColors.Text, modifier = Modifier.weight(1f))
+        if (note != null) Text(note, fontSize = 11.sp, color = ChamberColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun MenuLine() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(ChamberColors.Line))
+}
+
+enum class Tab(val label: String) { Chat("Chat"), Tickets("Tickets") } // T-0444: questions show in Chat, as on the website
 
 /** The website's tabs, under the header: grey capitals, the chosen one green with a green line under it. */
 @Composable
-fun TopTabs(current: Tab?, waiting: Int, onTab: (Tab) -> Unit) {
+fun TopTabs(current: Tab?, onTab: (Tab) -> Unit, questions: Int = 0) {
     Row(
         Modifier.fillMaxWidth().background(ChamberColors.Surface).bottomLine()
             .horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp).selectableGroup(),
     ) {
         Tab.entries.forEach { tab ->
             val chosen = tab == current
-            val count = if (tab == Tab.Questions) waiting else 0
+            val count = if (tab == Tab.Chat) questions else 0 // agents' questions show in Chat; the count shows from any tab
             Row(
                 Modifier.heightIn(min = 44.dp)
                     .selectable(selected = chosen, onClick = { onTab(tab) }, role = Role.Tab)
                     .then(if (chosen) Modifier.bottomLine(ChamberColors.Accent, 2.dp) else Modifier)
-                    .semantics { if (count > 0) stateDescription = "$count waiting" }
+                    .semantics { if (count > 0) stateDescription = "$count agent questions waiting" }
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -194,6 +255,7 @@ fun WebButton(
     busy: Boolean = false,
     wide: Boolean = false,
     height: Dp = 32.dp,
+    small: Boolean = false,
 ) {
     val (bg, border, fg) = when (kind) {
         ButtonKind.Primary -> Triple(ChamberColors.Accent, ChamberColors.Accent, ChamberColors.AccentInk)
@@ -206,13 +268,13 @@ fun WebButton(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            (if (wide) Modifier.fillMaxWidth() else Modifier.widthIn(min = 64.dp)).height(height)
-                .alpha(if (enabled) 1f else 0.45f).clip(R6).background(bg).border(1.dp, border, R6).padding(horizontal = 12.dp),
+            (if (wide) Modifier.fillMaxWidth() else Modifier.widthIn(min = if (small) 48.dp else 64.dp)).height(if (small) 26.dp else height)
+                .alpha(if (enabled) 1f else 0.45f).clip(R6).background(bg).border(1.dp, border, R6).padding(horizontal = if (small) 9.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             if (busy) CircularProgressIndicator(Modifier.size(14.dp), color = fg, strokeWidth = 2.dp)
-            else Text(text, color = fg, fontSize = 13.sp, maxLines = 1, fontWeight = if (kind == ButtonKind.Primary) FontWeight.Bold else FontWeight.Normal)
+            else Text(text, color = fg, fontSize = if (small) 11.sp else 13.sp, maxLines = 1, fontWeight = if (kind == ButtonKind.Primary) FontWeight.Bold else FontWeight.Normal)
         }
     }
 }

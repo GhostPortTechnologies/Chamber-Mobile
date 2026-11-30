@@ -28,8 +28,8 @@ sealed interface Screen {
     data class Chat(val room: String) : Screen
     data class Locked(val then: Screen) : Screen
     data object Tickets : Screen
-    data class TicketOpen(val id: String) : Screen
-    data object Questions : Screen
+    /** [fromRoom]: opened from a ticket number in that room's chat, so Back returns there (T-0444). */
+    data class TicketOpen(val id: String, val fromRoom: String? = null) : Screen
     data object Settings : Screen
     data object DrivingOff : Screen
 }
@@ -62,6 +62,8 @@ data class UiState(
     val tickets: List<Ticket> = emptyList(),
     val open: TicketView = TicketView(),
     val asks: List<Ask> = emptyList(),
+    /** Agents' questions didn't load: said above the message box rather than showing an empty list (T-0444). */
+    val asksProblem: String? = null,
     /** Chamber wants the password again before the last action (T-0241). */
     val recheck: Boolean = false,
     val notice: String? = null,
@@ -83,7 +85,6 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private var presence: Job? = null
     private var afterRecheck: (suspend () -> Unit)? = null
     @Volatile private var touched = false
-    private var questionsNext = false
 
     // T-0434: as on the website, the Chat tab opens straight into a room: the last one opened, kept on this phone.
     private val uiPrefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
@@ -175,7 +176,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         }
         listen()
         (then as? Screen.Chat)?.let { refreshChat(it.room) }
-        if (then == Screen.Questions) refreshAsks()
+        loadAsks() // questions show in Chat, so they load with it
     }
 
     fun lockNow() = work {
@@ -214,13 +215,13 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val me = api.me()
         val rooms = api.rooms()
         _ui.update { it.copy(me = me.username, rooms = rooms) }
-        val first = if (questionsNext) Screen.Questions else Screen.Chat(chatRoom())
-        questionsNext = false
-        val room = (first as? Screen.Chat)?.room
-        _ui.update { it.copy(screen = first, chat = if (room != null) ChatState(room = room) else it.chat, busy = false, error = null) }
+        // Always the chat first: agents' questions show above its message box (T-0444), so a tap on a question's
+        // notification lands there too.
+        val room = chatRoom()
+        _ui.update { it.copy(screen = Screen.Chat(room), chat = ChatState(room = room), busy = false, error = null) }
         listen()
-        if (first == Screen.Questions) refreshAsks()
-        if (room != null) refreshChat(room)
+        loadAsks()
+        refreshChat(room)
     }
 
     private fun listen() {
@@ -249,7 +250,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     /** Reload what the current screen shows, plus the waiting-questions count. Failures stay quiet: the next change retries. */
     private suspend fun catchUp() {
         refreshRooms()
-        runCatching { refreshAsks() }
+        loadAsks()
         when (val s = _ui.value.screen) {
             is Screen.Chat -> runCatching { refreshChat(s.room) }
             Screen.Tickets, is Screen.TicketOpen -> runCatching { refreshTickets() }
@@ -270,20 +271,23 @@ class AppState(app: Application) : AndroidViewModel(app) {
     /** The Chat tab: the last room opened (#general the first time). */
     fun openChat() = openRoom(chatRoom())
 
-    /** A tap on a notification about an agent's question. Never skips sign-in or the screen lock. */
+    /**
+     * A tap on a notification about an agent's question: the chat, where questions show above the message box
+     * (T-0444). Never skips sign-in or the screen lock: before them, the chat opens after them anyway.
+     */
     fun openQuestions() {
         when (val now = _ui.value.screen) {
-            Screen.Starting -> questionsNext = true
-            is Screen.SignIn -> questionsNext = true
-            is Screen.Locked -> _ui.update { it.copy(screen = Screen.Locked(Screen.Questions)) }
-            else -> if (now != Screen.Questions) tab(Screen.Questions) else work { refreshAsks() }
+            Screen.Starting, is Screen.SignIn -> Unit
+            is Screen.Locked -> if (now.then !is Screen.Chat) _ui.update { it.copy(screen = Screen.Locked(Screen.Chat(chatRoom()))) }
+            is Screen.Chat -> work { refreshAsks() }
+            else -> { openChat(); work { refreshAsks() } }
         }
     }
 
     fun back() {
         when (_ui.value.screen) {
-            is Screen.TicketOpen -> show(Screen.Tickets)
-            Screen.Tickets, Screen.Questions, Screen.Settings -> openChat()
+            is Screen.TicketOpen -> (_ui.value.screen as Screen.TicketOpen).fromRoom?.let { openRoom(it) } ?: tab(Screen.Tickets)
+            Screen.Tickets, Screen.Settings -> openChat()
             Screen.DrivingOff -> show(Screen.Settings)
             else -> Unit
         }
@@ -293,7 +297,6 @@ class AppState(app: Application) : AndroidViewModel(app) {
         show(to)
         when (to) {
             Screen.Tickets -> work { refreshTickets() }
-            Screen.Questions -> work { refreshAsks() }
             else -> Unit
         }
     }
@@ -314,10 +317,16 @@ class AppState(app: Application) : AndroidViewModel(app) {
         if (show) work { refreshTickets() }
     }
 
-    fun openTicket(id: String) {
+    fun openTicket(id: String, fromRoom: String? = null) {
         val ticket = _ui.value.tickets.firstOrNull { it.id == id }
-        _ui.update { it.copy(screen = Screen.TicketOpen(id), open = TicketView(ticket = ticket), error = null, notice = null) }
+        _ui.update { it.copy(screen = Screen.TicketOpen(id, fromRoom), open = TicketView(ticket = ticket), error = null, notice = null) }
         work {
+            // A ticket number tapped in chat (T-0444) may not be loaded yet, or may be closed: Chamber has no route for one
+            // ticket, so it comes from the whole list.
+            if (ticket == null) {
+                val found = api.tickets().firstOrNull { it.id == id }
+                if ((_ui.value.screen as? Screen.TicketOpen)?.id == id) _ui.update { it.copy(open = it.open.copy(ticket = found)) }
+            }
             val change = api.diff(id)
             if ((_ui.value.screen as? Screen.TicketOpen)?.id == id) _ui.update { it.copy(open = it.open.copy(change = change, changeChecked = true)) }
         }
@@ -339,7 +348,19 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     private suspend fun refreshAsks() {
         val asks = api.waitingAsks()
-        _ui.update { it.copy(asks = asks) }
+        _ui.update { it.copy(asks = asks, asksProblem = null) }
+    }
+
+    /** Questions load along with the chat. If that fails, it is said above the message box instead of hidden. */
+    private suspend fun loadAsks() {
+        try {
+            refreshAsks()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val why = (e as? ChamberException)?.message?.let { ": $it" } ?: ". It tries again when Chamber reconnects."
+            _ui.update { it.copy(asksProblem = "Agents' questions didn't load$why") }
+        }
     }
 
     /** Allow is called only after the fingerprint or PIN confirmation; Deny needs none. */

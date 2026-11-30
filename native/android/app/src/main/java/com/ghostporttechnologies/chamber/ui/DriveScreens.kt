@@ -148,7 +148,7 @@ fun DrivingOffScreen(inVehicle: Boolean, onBack: () -> Unit, onConfirm: () -> Un
     Column(Modifier.fillMaxSize()) {
         WebHeader("Turn off driving mode", onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
-            SettingsPanel("Turn off driving mode") {
+            SettingsPanel("Before you turn it off") {
                 Text(
                     "With driving mode off, Chamber may ask you to read and approve things while you're driving. Using your " +
                         "phone while driving is dangerous and may be illegal where you are. You take full responsibility.",
