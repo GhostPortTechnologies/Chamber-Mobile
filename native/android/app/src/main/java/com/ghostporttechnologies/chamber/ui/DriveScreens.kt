@@ -91,6 +91,7 @@ fun SettingsScreen(
     drive: DriveState,
     detection: Detection,
     onBack: () -> Unit,
+    onLock: () -> Unit,
     onAllowDetection: () -> Unit,
     onDrivingNow: () -> Unit,
     onTurnOff: () -> Unit,
@@ -100,7 +101,7 @@ fun SettingsScreen(
     notifications: @Composable () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
-        WebHeader("Settings", onBack = onBack)
+        WebHeader("Settings", onBack = onBack, onLock = onLock)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -149,10 +150,10 @@ fun SettingsScreen(
 
 /** Turning driving mode off completely: plain warning, a tick, then fingerprint or PIN (asked by the caller). */
 @Composable
-fun DrivingOffScreen(inVehicle: Boolean, onBack: () -> Unit, onConfirm: () -> Unit) {
+fun DrivingOffScreen(inVehicle: Boolean, onBack: () -> Unit, onLock: () -> Unit, onConfirm: () -> Unit) {
     var accepted by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        WebHeader("Turn off driving mode", onBack = onBack)
+        WebHeader("Turn off driving mode", onBack = onBack, onLock = onLock)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
             SettingsPanel("Before you turn it off") {
                 Text(
@@ -166,7 +167,7 @@ fun DrivingOffScreen(inVehicle: Boolean, onBack: () -> Unit, onConfirm: () -> Un
                     size = 12,
                 )
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .toggleable(value = accepted, onValueChange = { accepted = it }, role = Role.Checkbox),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

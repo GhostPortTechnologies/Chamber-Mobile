@@ -68,6 +68,11 @@
   libraries, each with its full licence text, and a filter. The build makes the list from the resolved dependencies
   (the AboutLibraries Gradle plugin, at build time only and offline) and from the notice files inside Google's
   libraries, so it can't go out of date. The build fails if a library brings a licence the app has no text for.
+- Privacy (T-0528): Chamber's card in recent apps is blank, so nobody glancing at the phone can read a chat there. On
+  Android 13 and later screenshots of Chamber still work; on Android 8 to 12 the only way is FLAG_SECURE, which also
+  blocks screenshots there. Lock is in every header now (Settings, a ticket, turn off driving, the licences), and every
+  button, tab and row is at least 48dp tall. CI runs an emulator test on Android 8, 12L and 14. The gear menu no longer
+  breaks a label mid-word ("Setti / ngs", phone test 5 Dec): the label keeps its width and the note wraps, as on the web.
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,
   then priority, then whatever has waited longest; each card shows how long it has waited and the first line of what
   it asks. "Your to-dos" (approved steps for a person) and "Agents' work" are kept apart. Approving still happens

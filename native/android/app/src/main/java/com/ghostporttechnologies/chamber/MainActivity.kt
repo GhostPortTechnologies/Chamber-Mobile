@@ -107,6 +107,7 @@ class MainActivity : FragmentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
+        RecentApps.hide(this) // T-0528: before the first frame, so no chat is ever captured for the recent-apps view
         Drive.load(this) // before the first frame, so a drive in progress is never shown as "not driving"
         if (savedInstanceState == null) openFrom(intent)
         setContent {
@@ -169,7 +170,7 @@ class MainActivity : FragmentActivity() {
                             Screen.Settings -> {
                                 BackHandler(onBack = state::back)
                                 val detection = recheckTick.let { Drive.detection(this@MainActivity) } // updates after the dialog
-                                SettingsScreen(ui.me, drive, detection, state::back,
+                                SettingsScreen(ui.me, drive, detection, state::back, state::lockNow,
                                     onAllowDetection = { Drive.PERMISSION?.let { askDetection.launch(it) } ?: Drive.startDetection(this@MainActivity) },
                                     onDrivingNow = { changeDrive(DriveRules::drivingByHand) },
                                     onTurnOff = { state.tab(Screen.DrivingOff) },
@@ -188,7 +189,7 @@ class MainActivity : FragmentActivity() {
                             }
                             Screen.DrivingOff -> {
                                 BackHandler(onBack = state::back)
-                                DrivingOffScreen(drive.inVehicle, state::back) {
+                                DrivingOffScreen(drive.inVehicle, state::back, state::lockNow) {
                                     confirmItsYou("Turn off driving mode?", "You take full responsibility for using Chamber while you drive.") { problem ->
                                         if (problem == null) {
                                             changeDrive { DriveRules.turnedOff(it, System.currentTimeMillis()) }
@@ -199,17 +200,17 @@ class MainActivity : FragmentActivity() {
                             }
                             Screen.Licences -> {
                                 BackHandler(onBack = state::back)
-                                LicencesScreen(licenceQuery, { licenceQuery = it }, licenceList, state::back) { state.tab(Screen.LicenceOpen(it)) }
+                                LicencesScreen(licenceQuery, { licenceQuery = it }, licenceList, state::back, state::lockNow) { state.tab(Screen.LicenceOpen(it)) }
                             }
                             is Screen.LicenceOpen -> {
                                 BackHandler(onBack = state::back)
-                                LicenceScreen(screen.key, state::back)
+                                LicenceScreen(screen.key, state::back, state::lockNow)
                             }
                             Screen.Tickets -> TicketsScreen(ui.tickets, ui.error, ui.notice, ui.closedShown, state::showClosed,
                                 ui.asks.size, onTab, state::lockNow, gear, state::openTicket)
                             is Screen.TicketOpen -> {
                                 BackHandler(onBack = state::back)
-                                TicketScreen(ui.open, ui.busy, ui.error, ui.notice, state::back,
+                                TicketScreen(ui.open, ui.busy, ui.error, ui.notice, state::back, state::lockNow,
                                     onApprove = {
                                         ui.open.ticket?.let { t ->
                                             confirmItsYou("Approve ${t.id}?", t.title) { problem ->

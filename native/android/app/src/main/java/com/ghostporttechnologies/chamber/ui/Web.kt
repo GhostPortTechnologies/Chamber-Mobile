@@ -96,11 +96,11 @@ fun Modifier.leftBar(color: Color, width: Dp = 2.dp) = drawBehind {
     drawRect(color, size = Size(width.toPx(), size.height))
 }
 
-/** A 44dp tap target around a small icon, as the website's ghost icon buttons. */
+/** A 48dp tap target (Android's minimum, T-0528) around a small icon, as the website's ghost icon buttons. */
 @Composable
 fun WebIconButton(icon: ImageVector?, label: String, onClick: () -> Unit, glyph: String? = null) {
     Box(
-        Modifier.size(44.dp).clip(R6).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        Modifier.size(48.dp).clip(R6).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = ChamberColors.TextDim, modifier = Modifier.size(18.dp))
@@ -180,17 +180,20 @@ private fun GearButton(menu: GearMenu) {
     }
 }
 
-/** One menu row as the website's .mi: 12 text, its note dimmed at the right. */
+/**
+ * One menu row as the website's .mi: 12 text, its note dimmed at the right. The label keeps its whole width and the note
+ * takes what is left, wrapping by words as the website's does: a narrow phone or large text never splits a label.
+ */
 @Composable
 private fun MenuRow(label: String, note: String?, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 6.dp).clip(R6)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp).clip(R6)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(label, fontSize = 12.sp, color = ChamberColors.Text, modifier = Modifier.weight(1f))
-        if (note != null) Text(note, fontSize = 11.sp, color = ChamberColors.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 12.sp, color = ChamberColors.Text)
+        if (note != null) Text(note, fontSize = 11.sp, color = ChamberColors.TextDim, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 
@@ -212,7 +215,7 @@ fun TopTabs(current: Tab?, onTab: (Tab) -> Unit, questions: Int = 0) {
             val chosen = tab == current
             val count = if (tab == Tab.Chat) questions else 0 // agents' questions show in Chat; the count shows from any tab
             Row(
-                Modifier.heightIn(min = 44.dp)
+                Modifier.heightIn(min = 48.dp)
                     .selectable(selected = chosen, onClick = { onTab(tab) }, role = Role.Tab)
                     .then(if (chosen) Modifier.bottomLine(ChamberColors.Accent, 2.dp) else Modifier)
                     .semantics { if (count > 0) stateDescription = "$count agent questions waiting" }
@@ -264,7 +267,7 @@ fun WebButton(
         ButtonKind.Normal -> Triple(ChamberColors.Surface2, ChamberColors.LineStrong, ChamberColors.Text)
     }
     Box(
-        modifier.heightIn(min = 44.dp).clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick),
+        modifier.heightIn(min = 48.dp).clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(

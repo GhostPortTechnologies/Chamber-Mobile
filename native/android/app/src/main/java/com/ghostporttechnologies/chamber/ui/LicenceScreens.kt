@@ -74,10 +74,12 @@ private fun NotLoaded(loaded: Result<LicenceFiles.Lists>?) {
 }
 
 @Composable
-fun LicencesScreen(query: String, onQuery: (String) -> Unit, list: LazyListState, onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun LicencesScreen(
+    query: String, onQuery: (String) -> Unit, list: LazyListState, onBack: () -> Unit, onLock: () -> Unit, onOpen: (String) -> Unit,
+) {
     val loaded = loadLists()
     Column(Modifier.fillMaxSize()) {
-        WebHeader("Open-source licences", onBack = onBack)
+        WebHeader("Open-source licences", onBack = onBack, onLock = onLock)
         val lists = loaded?.getOrNull()
         if (lists == null) NotLoaded(loaded) else LicenceList(lists, query, onQuery, list, onOpen)
     }
@@ -121,11 +123,11 @@ private fun LicenceRow(item: Licences.Item, onClick: () -> Unit) {
 }
 
 @Composable
-fun LicenceScreen(key: String, onBack: () -> Unit) {
+fun LicenceScreen(key: String, onBack: () -> Unit, onLock: () -> Unit) {
     val loaded = loadLists()
     Column(Modifier.fillMaxSize()) {
         val item = loaded?.getOrNull()?.find(key)
-        WebHeader(item?.name ?: "Open-source licences", onBack = onBack)
+        WebHeader(item?.name ?: "Open-source licences", onBack = onBack, onLock = onLock)
         when {
             item != null -> LicenceText(item)
             loaded?.isSuccess == true -> Dim("This entry is no longer in the list.", Modifier.padding(16.dp))

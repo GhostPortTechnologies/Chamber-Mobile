@@ -141,12 +141,15 @@ private fun TicketCard(t: Ticket, now: Long, onOpen: () -> Unit) {
 }
 
 @Composable
-fun TicketScreen(view: TicketView, busy: Boolean, error: String?, notice: String?, onBack: () -> Unit, onApprove: () -> Unit, onReject: (String) -> Unit) {
+fun TicketScreen(
+    view: TicketView, busy: Boolean, error: String?, notice: String?, onBack: () -> Unit, onLock: () -> Unit,
+    onApprove: () -> Unit, onReject: (String) -> Unit,
+) {
     val t = view.ticket
     var rejecting by remember { mutableStateOf(false) }
     var reason by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().imePadding()) {
-        WebHeader(t?.id ?: "Ticket", onBack = onBack)
+        WebHeader(t?.id ?: "Ticket", onBack = onBack, onLock = onLock)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),

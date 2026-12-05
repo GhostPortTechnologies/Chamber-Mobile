@@ -30,6 +30,7 @@ android {
         // CI numbers every build so each test APK installs as an update over the last one.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0.2.0-native"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" // emulator tests in CI (T-0528)
     }
 
     signingConfigs {
@@ -93,6 +94,10 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    // Emulator tests, run by CI on Android versions the test phone can't run (T-0528).
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:core-ktx:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit-ktx:1.3.0")
 }
 
 // ── Open-source licences (T-0425) ────────────────────────────────────────────────────────────────────────────────────

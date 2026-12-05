@@ -289,7 +289,7 @@ private fun LazyListScope.roomGroup(key: String, title: String, group: List<Trip
     items(group, key = { "r-" + it.first }) { (roomKey, label, _) -> // "r-": a room can never share a heading's key
         val open = roomKey == current
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp)
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .then(if (open) Modifier.background(ChamberColors.AccentSoft).leftBar(ChamberColors.Accent) else Modifier)
                 .clickable { onOpen(roomKey) }.semantics { selected = open }
                 .padding(start = 12.dp, end = 12.dp),
