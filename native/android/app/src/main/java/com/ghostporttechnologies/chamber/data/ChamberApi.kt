@@ -218,6 +218,9 @@ class ChamberApi(private val tokens: () -> String?) {
 
     suspend fun me(): Me = decode(call("/api/me"))
 
+    /** The account and its workspace role; also answers a requester, whom /api/me refuses (T-0530). */
+    suspend fun accountMe(): AccountMe = decode(call("/account/me"))
+
     suspend fun rooms(): Map<String, Room> = decode<RoomsReply>(call("/api/rooms")).rooms
 
     suspend fun messages(room: String, since: Long? = null, limit: Int = 100): MessagesReply {

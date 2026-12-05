@@ -143,6 +143,8 @@ private fun TicketCard(t: Ticket, now: Long, onOpen: () -> Unit) {
 @Composable
 fun TicketScreen(
     view: TicketView, busy: Boolean, error: String?, notice: String?, onBack: () -> Unit, onLock: () -> Unit,
+    /** Why this person can't approve or reject, from the server's flags (T-0530); null when they can. */
+    decideOff: String?,
     onApprove: () -> Unit, onReject: (String) -> Unit,
 ) {
     val t = view.ticket
@@ -204,9 +206,11 @@ fun TicketScreen(
             Notice(notice)
             if (t.status == "proposed") {
                 if (!rejecting) {
-                    WebButton("Approve", onApprove, kind = ButtonKind.Primary, wide = true, height = 38.dp, enabled = !busy && view.changeChecked)
-                    WebButton("Reject…", { rejecting = true }, kind = ButtonKind.Danger, wide = true, enabled = !busy)
-                    Dim("Approving asks for your fingerprint or phone PIN. Chamber's own rules on who may approve still apply.", size = 10)
+                    val may = decideOff == null
+                    WebButton("Approve", onApprove, kind = ButtonKind.Primary, wide = true, height = 38.dp, enabled = may && !busy && view.changeChecked)
+                    WebButton("Reject…", { rejecting = true }, kind = ButtonKind.Danger, wide = true, enabled = may && !busy)
+                    if (decideOff != null) Text(decideOff, fontSize = 12.sp, color = ChamberColors.Warn)
+                    else Dim("Approving asks for your fingerprint or phone PIN. Chamber's own rules on who may approve still apply.", size = 10)
                 } else {
                     WebField(reason, { reason = it }, label = "Why not? (required)", singleLine = false, maxLines = 4)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

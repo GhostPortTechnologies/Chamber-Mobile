@@ -86,6 +86,11 @@
   asks for a fingerprint or the PIN, naming the agent and the command. The question is read again from Chamber before
   it is shown and before the answer. "Not now" leaves it waiting. Deny stays one tap on the notification; if Chamber
   wants the password again first, the notification says "Open Chamber to deny" and nothing is answered.
+- Roles (T-0530): the app reads everything Chamber says about who you are: your workspace role, whether you may
+  approve, the server console and routers entries, billing, budget and preferences, and from /account/me the account
+  and its workspace (also for a requester, whom the app's main call refuses). Approve and Reject follow Chamber's own
+  answer from the workspace's approval rules; when it is no, both are off with one line saying why (a viewer not named,
+  a requester, an agent, a locked workspace). Anything Chamber hasn't said counts as no.
 - CI: when an emulator test fails, the failed test, any app crash and Gradle's error show as annotations anyone can
   read, as the unit tests' results do (T-0528 follow-up; job logs need a signed-in account).
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,

@@ -61,6 +61,7 @@ import com.ghostporttechnologies.chamber.ui.StartingScreen
 import com.ghostporttechnologies.chamber.ui.CrashDialog
 import com.ghostporttechnologies.chamber.ui.LocalUserInput
 import com.ghostporttechnologies.chamber.data.LockRules
+import com.ghostporttechnologies.chamber.data.Roles
 import androidx.compose.runtime.CompositionLocalProvider
 import com.ghostporttechnologies.chamber.ui.LicenceScreen
 import com.ghostporttechnologies.chamber.ui.LicencesScreen
@@ -218,7 +219,7 @@ class MainActivity : FragmentActivity() {
                                 ui.asks.size, onTab, lock, gear, state::openTicket)
                             is Screen.TicketOpen -> {
                                 BackHandler(onBack = state::back)
-                                TicketScreen(ui.open, ui.busy, ui.error, ui.notice, state::back, lock,
+                                TicketScreen(ui.open, ui.busy, ui.error, ui.notice, state::back, lock, Roles.decideOff(ui.who, ui.account),
                                     onApprove = {
                                         ui.open.ticket?.let { t ->
                                             confirmItsYou("Approve ${t.id}?", t.title) { problem ->

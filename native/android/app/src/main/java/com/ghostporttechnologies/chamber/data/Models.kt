@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.Json
@@ -32,8 +33,62 @@ data class LoginReply(
     val message: String? = null,
 )
 
+/**
+ * Who is signed in, as /api/me says it (T-0530). The server's own flags come first: [canApprove] is its answer from the
+ * workspace's approval rules, so the app never copies permissions.js. Objects whose shape the app doesn't rely on yet
+ * (billing, budget, prefs) stay as JSON, so a change on the server can't stop the app from opening.
+ */
 @Serializable
-data class Me(val username: String, val role: String = "human")
+data class Me(
+    val username: String,
+    /** "human" or "ai": what kind of account, not the workspace role. */
+    val role: String = "human",
+    val email: String? = null,
+    /** The workspace role: owner, admin, member, viewer, requester (or agent). */
+    val wsRole: String? = null,
+    /** May this person approve or reject a ticket: missing counts as no. */
+    val canApprove: Boolean? = null,
+    val selfHosted: Boolean? = null,
+    /** The GhostPort routers menu entry is offered. */
+    val fleetLink: Boolean? = null,
+    /** The "Chamber server" Terminal target is offered: only to the people who run this server. */
+    val serverConsole: Boolean? = null,
+    val repoUrl: String? = null,
+    /** Whose instructions the workspace's agents obey. */
+    val commanders: List<String>? = null,
+    val billing: JsonObject? = null,
+    val budget: JsonObject? = null,
+    val prefs: JsonObject? = null,
+    /** Set when the owner has locked the whole workspace: nothing from inside is sent. */
+    val locked: WorkspaceLock? = null,
+)
+
+@Serializable
+data class WorkspaceLock(val canUnlock: Boolean = false)
+
+/** The account as /account/me says it (T-0530): also for a requester, whom /api/me refuses. */
+@Serializable
+data class AccountMe(
+    val username: String = "",
+    val email: String? = null,
+    val entitled: Boolean = false,
+    val emailVerified: Boolean = false,
+    val verifyRequired: Boolean = false,
+    val totp: Boolean = false,
+    val passkeyLogin: Boolean = false,
+    /** The workspace's security rules, shown to everyone (two-step, session length, re-check). */
+    val security: JsonObject? = null,
+    val workspace: AccountWorkspace? = null,
+)
+
+@Serializable
+data class AccountWorkspace(
+    val id: String? = null,
+    val name: String? = null,
+    val role: String? = null,
+    val owner: String? = null,
+    val ownerSubscribed: Boolean = false,
+)
 
 @Serializable
 data class Room(

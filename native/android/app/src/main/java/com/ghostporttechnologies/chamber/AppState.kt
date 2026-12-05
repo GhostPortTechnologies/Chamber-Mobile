@@ -9,6 +9,8 @@ import com.ghostporttechnologies.chamber.data.DiffReply
 import com.ghostporttechnologies.chamber.data.ChamberException
 import com.ghostporttechnologies.chamber.data.LoginReply
 import com.ghostporttechnologies.chamber.data.Message
+import com.ghostporttechnologies.chamber.data.AccountMe
+import com.ghostporttechnologies.chamber.data.Me
 import com.ghostporttechnologies.chamber.data.Room
 import com.ghostporttechnologies.chamber.data.Ticket
 import com.ghostporttechnologies.chamber.data.WebLook
@@ -63,6 +65,10 @@ private val EXPIRED = Regex("expired", RegexOption.IGNORE_CASE)
 data class UiState(
     val screen: Screen = Screen.Starting,
     val me: String = "",
+    /** Everything /api/me said: the workspace role and the server's own flags (T-0530). */
+    val who: Me? = null,
+    /** /account/me: the account and its workspace role; loaded alongside, never needed to open the app. */
+    val account: AccountMe? = null,
     val rooms: Map<String, Room> = emptyMap(),
     val chat: ChatState = ChatState(),
     val tickets: List<Ticket> = emptyList(),
@@ -249,9 +255,16 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private fun start() = work {
         // Locked on this phone: only the unlock screen, and nothing loaded, until Chamber has the password (T-0527).
         ScreenLock.read(getApplication())?.let { mark -> return@work openLocked(mark) }
-        val me = api.me()
+        val me = try {
+            api.me()
+        } catch (e: ChamberException) {
+            // A requester is refused /api/me: /account/me still says who they are, and the refusal says what they can do.
+            if (e.status == 403) runCatching { api.accountMe() }.getOrNull()?.let { a -> _ui.update { it.copy(account = a) } }
+            throw e
+        }
         val rooms = api.rooms()
-        _ui.update { it.copy(me = me.username, rooms = rooms) }
+        _ui.update { it.copy(me = me.username, who = me, rooms = rooms) }
+        viewModelScope.launch { runCatching { api.accountMe() }.onSuccess { a -> _ui.update { it.copy(account = a) } } }
         // Always the chat first: agents' questions show above its message box (T-0444), so a tap on a question's
         // notification lands there too.
         val room = chatRoom()
