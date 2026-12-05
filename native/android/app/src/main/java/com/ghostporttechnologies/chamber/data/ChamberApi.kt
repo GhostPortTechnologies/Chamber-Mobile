@@ -218,6 +218,17 @@ class ChamberApi(private val tokens: () -> String?) {
 
     suspend fun me(): Me = decode(call("/api/me"))
 
+    /**
+     * Driving mode tells Chamber (T-0529): [driving] for a trip (start true, stop false), [mode] "on" or "off" for the
+     * setting. Fields left null are not sent. Chamber answers 423 while this session is locked.
+     */
+    suspend fun driving(driving: Boolean?, mode: String?) {
+        call("/account/driving", buildJsonObject {
+            driving?.let { put("driving", it) }
+            mode?.let { put("mode", it) }
+        })
+    }
+
     /** The account and its workspace role; also answers a requester, whom /api/me refuses (T-0530). */
     suspend fun accountMe(): AccountMe = decode(call("/account/me"))
 

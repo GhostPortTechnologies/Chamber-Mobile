@@ -61,6 +61,8 @@ object Drive {
         val drivingNow = DriveRules.driving(after, now)
         if (!was && drivingNow) Notifier.drivingStarted(context)
         if (was && !drivingNow) Notifier.afterDrive(context)
+        // T-0529: Chamber hears it too (on every device, and agents see it); the phone's own hold above never waits for that.
+        DriveSyncRules.change(before, after, now)?.let { DriveSync.queue(context, it) }
     }
 
     // ── Detection: Android's own activity detection, through Google Play services ────────────────────
@@ -104,6 +106,10 @@ object Drive {
     // ── Storage (app-private; driving mode never leaves the phone) ───────────────────────────────────
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("drive", Context.MODE_PRIVATE)
+
+    /** Whether the person has seen, once, what driving mode tells Chamber (T-0529). */
+    fun toldWhatIsSent(context: Context) = prefs(context).getBoolean("toldWhatIsSent", false)
+    fun sawWhatIsSent(context: Context) { prefs(context).edit().putBoolean("toldWhatIsSent", true).apply() }
 
     private fun read(p: SharedPreferences) = DriveState(
         off = p.getBoolean("off", false), offAt = p.getLong("offAt", 0),

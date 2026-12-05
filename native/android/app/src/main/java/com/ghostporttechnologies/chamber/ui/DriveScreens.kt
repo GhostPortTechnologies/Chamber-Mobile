@@ -119,6 +119,7 @@ fun SettingsScreen(
                         "On. While you drive, Chamber shows nothing to read or tap and holds its notifications. When you stop, " +
                             "one notification says what waited. Agents' questions that time out meanwhile count as no.",
                     )
+                    Dim(WHAT_CHAMBER_HEARS)
                     when (detection) {
                         Detection.On -> Dim("Notices driving by itself.")
                         Detection.NeedsPermission -> {
@@ -145,6 +146,19 @@ fun SettingsScreen(
                 WebButton("Open-source licences", onLicences)
             }
         }
+    }
+}
+
+/** What driving mode tells Chamber, and who sees it (T-0529): in Settings, and once when detection starts. */
+const val WHAT_CHAMBER_HEARS = "Chamber is told when you start and stop driving, and from which device, so it holds your " +
+    "alerts on every device. Your security log shows it, and agents who ask you something see that you're driving. Nothing " +
+    "about where you are is sent."
+
+/** Shown once, the first time this phone notices driving by itself (T-0529). */
+@Composable
+fun WhatChamberHearsDialog(onOk: () -> Unit) {
+    WebDialog("Driving mode tells Chamber", onOk, buttons = { WebButton("OK", onOk, kind = ButtonKind.Primary) }) {
+        Text(WHAT_CHAMBER_HEARS)
     }
 }
 

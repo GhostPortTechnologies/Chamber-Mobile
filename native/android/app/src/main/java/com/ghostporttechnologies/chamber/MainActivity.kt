@@ -60,6 +60,8 @@ import com.ghostporttechnologies.chamber.ui.SignInScreen
 import com.ghostporttechnologies.chamber.ui.StartingScreen
 import com.ghostporttechnologies.chamber.ui.CrashDialog
 import com.ghostporttechnologies.chamber.ui.LocalUserInput
+import com.ghostporttechnologies.chamber.ui.WhatChamberHearsDialog
+import com.ghostporttechnologies.chamber.drive.Detection
 import com.ghostporttechnologies.chamber.data.LockRules
 import com.ghostporttechnologies.chamber.data.Roles
 import androidx.compose.runtime.CompositionLocalProvider
@@ -172,6 +174,12 @@ class MainActivity : FragmentActivity() {
                             })
                         } else {
                         if (ui.recheck) RecheckDialog(ui.busy, ui.error, state::recheck, state::cancelRecheck)
+                        // T-0529: once, when this phone first notices driving by itself, what Chamber is told and who sees it.
+                        val detectionOn = recheckTick.let { Drive.detection(this@MainActivity) == Detection.On }
+                        var toldWhatIsSent by remember { mutableStateOf(Drive.toldWhatIsSent(this@MainActivity)) }
+                        if (signedIn && detectionOn && !toldWhatIsSent) WhatChamberHearsDialog {
+                            Drive.sawWhatIsSent(this@MainActivity); toldWhatIsSent = true
+                        }
                         crash?.let { report -> CrashDialog(report) { CrashLog.clear(this@MainActivity); crash = null } }
                         when (val screen = ui.screen) {
                             Screen.Starting -> StartingScreen(ui.busy, ui.error, state::retryStart, state::signOut)

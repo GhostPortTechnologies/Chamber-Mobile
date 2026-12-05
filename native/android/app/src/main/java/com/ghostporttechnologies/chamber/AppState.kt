@@ -16,6 +16,7 @@ import com.ghostporttechnologies.chamber.data.Ticket
 import com.ghostporttechnologies.chamber.data.WebLook
 import com.ghostporttechnologies.chamber.data.Chamber
 import com.ghostporttechnologies.chamber.data.ScreenLock
+import com.ghostporttechnologies.chamber.drive.DriveSync
 import com.ghostporttechnologies.chamber.push.Notifier
 import com.ghostporttechnologies.chamber.push.Push
 import com.ghostporttechnologies.chamber.data.changes
@@ -169,6 +170,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         presence?.cancel()
         Push.signedOut(getApplication<Application>()) // no more pushes for this session, and its notifications leave the screen
         ScreenLock.forget(getApplication()) // a lock waiting to be sent has no session left to lock
+        DriveSync.forget(getApplication()) // nor a driving change
         vault.clear()
         uiPrefs.edit().remove("lastRoom").apply() // the next person to sign in starts in #general
         _ui.value = UiState(screen = Screen.SignIn())
@@ -193,6 +195,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     fun unlock(password: String) = work {
         ScreenLock.unlock(getApplication()) { api.unlock(password) } // Chamber checks the password; the phone's lock goes only then
+        DriveSync.afterUnlock(getApplication()) // a driving change Chamber refused while locked goes now (T-0529)
         if (_ui.value.rooms.isEmpty()) return@work start() // Chamber opened locked, so nothing was loaded yet
         val then = (_ui.value.screen as? Screen.Locked)?.then ?: Screen.Chat(chatRoom())
         _ui.update {
