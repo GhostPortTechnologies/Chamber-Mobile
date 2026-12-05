@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
+import com.ghostporttechnologies.chamber.AskConfirmActivity
 import com.ghostporttechnologies.chamber.MainActivity
 import com.ghostporttechnologies.chamber.R
 import com.ghostporttechnologies.chamber.data.Ask
@@ -136,6 +137,7 @@ object Notifier {
     }
 
     private fun answerAction(context: Context, tag: String, ask: Ask, decision: String, label: String): NotificationCompat.Action {
+        if (decision == "allow") return allowAction(context, tag, ask, label)
         val intent = Intent(context, AskAnswerReceiver::class.java)
             .setData(Uri.parse("chamber-ask://$decision/$tag")) // a separate PendingIntent for every question and choice
             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
@@ -144,6 +146,21 @@ object Notifier {
             .putExtra(AskAnswerReceiver.FINGERPRINT, fingerprint(ask))
             .putExtra(AskAnswerReceiver.DECISION, decision)
         val pending = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Action.Builder(0, label, pending).setAuthenticationRequired(true).build()
+    }
+
+    /**
+     * Allow once opens AskConfirmActivity (T-0526): the whole command on screen, then a fingerprint that names it. Android
+     * still unlocks the phone first, and the activity isn't exported, so nothing outside Chamber can open it.
+     */
+    private fun allowAction(context: Context, tag: String, ask: Ask, label: String): NotificationCompat.Action {
+        val intent = Intent(context, AskConfirmActivity::class.java)
+            .setData(Uri.parse("chamber-ask://allow/$tag")) // one PendingIntent per question
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(AskAnswerReceiver.ID, ask.id)
+            .putExtra(AskAnswerReceiver.TAG, tag)
+            .putExtra(AskAnswerReceiver.FINGERPRINT, fingerprint(ask))
+        val pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Action.Builder(0, label, pending).setAuthenticationRequired(true).build()
     }
 

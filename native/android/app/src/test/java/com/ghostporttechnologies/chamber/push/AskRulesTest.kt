@@ -57,4 +57,12 @@ class AskRulesTest {
     @Test fun visibleCutsLongText() {
         assertEquals("abc…", AskRules.visible("abcdef", 3))
     }
+
+    @Test fun theNotificationReceiverCanOnlyDeny() {
+        // T-0526: an Allow from a notification always goes through the confirm screen and a fingerprint, never the receiver.
+        assertFalse(AskRules.receiverMayAnswer("allow"))
+        assertTrue(AskRules.receiverMayAnswer("deny"))
+        assertFalse(AskRules.receiverMayAnswer(null))
+        assertFalse(AskRules.receiverMayAnswer("Allow"))
+    }
 }

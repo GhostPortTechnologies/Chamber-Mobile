@@ -30,6 +30,15 @@
             </intent-filter>
         </activity>
 
+        <!-- T-0526: Allow once from a notification opens this: the whole command, then a fingerprint that names it.
+             Not exported, so only Chamber's own notification can open it; it never shows in recent apps. -->
+        <activity
+            android:name=".AskConfirmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleTop" />
+
         <!-- Push carries only a wake-up; the app then asks Chamber what is waiting (T-0349). -->
         <service android:name=".push.MessagingService" android:exported="false">
             <intent-filter>

@@ -18,6 +18,12 @@ object AskRules {
 
     fun validAskId(id: String?): Boolean = id != null && ASK_ID.matches(id)
 
+    /**
+     * What a notification button may answer by itself (T-0526): Deny only. Allow opens AskConfirmActivity, which shows the
+     * whole command and asks for a fingerprint that names it, so no Allow is ever sent from a notification tap alone.
+     */
+    fun receiverMayAnswer(decision: String?): Boolean = decision == "deny"
+
     fun command(summary: String): String = summary.removePrefix(PREFIX)
 
     fun canAnswerFromNotification(tool: String, summary: String, canAnswer: Boolean, expiresAt: Long, now: Long): Boolean {

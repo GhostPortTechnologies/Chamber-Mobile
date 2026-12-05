@@ -81,6 +81,11 @@
   any keyboard (volume and media keys don't), so the idle lock no longer fires mid-message.
   After an unlock or a sign-in the app reports again that it is open: before, Chamber's "closed" rule could lock it
   again a few minutes after an unlock.
+- Allow from a notification needs a fingerprint that names the command (T-0526): "Allow once" on a question's
+  notification opens a Chamber screen with the agent and the whole command (hidden characters shown), and Allow there
+  asks for a fingerprint or the PIN, naming the agent and the command. The question is read again from Chamber before
+  it is shown and before the answer. "Not now" leaves it waiting. Deny stays one tap on the notification; if Chamber
+  wants the password again first, the notification says "Open Chamber to deny" and nothing is answered.
 - CI: when an emulator test fails, the failed test, any app crash and Gradle's error show as annotations anyone can
   read, as the unit tests' results do (T-0528 follow-up; job logs need a signed-in account).
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,

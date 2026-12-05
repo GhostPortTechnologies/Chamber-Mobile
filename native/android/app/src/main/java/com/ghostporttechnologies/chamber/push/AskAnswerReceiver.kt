@@ -11,7 +11,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** Allow once or Deny, tapped on a notification (Android unlocks the phone first). Re-reads the question before it answers. */
+/**
+ * Deny, tapped on a notification (Android unlocks the phone first). Re-reads the question before it answers. Allow never
+ * comes here: it opens AskConfirmActivity, which asks for a fingerprint that names the command (T-0526).
+ */
 class AskAnswerReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -19,12 +22,12 @@ class AskAnswerReceiver : BroadcastReceiver() {
         val tag = intent.getStringExtra(TAG) ?: return
         val fingerprint = intent.getStringExtra(FINGERPRINT) ?: return
         val decision = intent.getStringExtra(DECISION)
-        if (!AskRules.validAskId(id) || (decision != "allow" && decision != "deny")) return
+        if (!AskRules.validAskId(id) || !AskRules.receiverMayAnswer(decision)) return
         val app = context.applicationContext
         val pending = goAsync()
         scope.launch {
             try {
-                answer(app, id!!, tag, fingerprint, decision == "allow")
+                answer(app, id!!, tag, fingerprint, allow = false)
             } finally {
                 pending.finish()
             }
@@ -59,6 +62,7 @@ class AskAnswerReceiver : BroadcastReceiver() {
         e.status == 0 -> "Can't reach Chamber, so nothing was answered. Open Chamber to answer."
         e.signedOut -> "You're signed out on this phone, so nothing was answered. Open Chamber to answer."
         e.locked -> "Chamber is locked, so nothing was answered. Open Chamber to unlock and answer."
+        e.recheck -> "Open Chamber to deny: Chamber wants your password again first. Nothing was answered."
         else -> AskRules.visible(e.message, 200) + " Open Chamber to check."
     }
 
