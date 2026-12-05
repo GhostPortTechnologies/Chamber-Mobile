@@ -2,6 +2,10 @@
 
 This repository includes the following work by others, under its own licence.
 
+The Android app also lists, in Settings > Open-source licences, every library it is built with and the open-source code
+inside Google's libraries, each with its licence text. The build makes that list from the app's dependencies (see
+"Open-source licences" in `native/android/app/build.gradle.kts`), so it is not repeated here.
+
 ## Material Icons
 
 - **Source:** Google's Material Icons, https://github.com/google/material-design-icons
@@ -9,6 +13,14 @@ This repository includes the following work by others, under its own licence.
 - **What is used:** the path data of three icons (lock_outline, settings and arrow_back) in the Android app, in
   `native/android/app/src/main/java/com/ghostporttechnologies/chamber/ui/Icons.kt`. The app draws them in one colour
   and tints them where they are shown.
+
+## Code ported from Chamber's website
+
+- **Source:** the message formatting in Chamber's website (`public/markdown.js`), by GhostPort Technologies.
+- **What is used:** its rules, ported to Kotlin in
+  `native/android/app/src/main/java/com/ghostporttechnologies/chamber/data/ChamberText.kt`.
+- **Licence:** GhostPort Technologies owns both and publishes the port here under this repository's licence. The website's
+  own code keeps its own licence.
 
 ## Apache License, Version 2.0
 

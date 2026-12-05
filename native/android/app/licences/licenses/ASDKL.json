@@ -1,0 +1,7 @@
+{
+  "name": "Android Software Development Kit License",
+  "spdxId": "ASDKL",
+  "hash": "ASDKL",
+  "url": "https://developer.android.com/studio/terms",
+  "content": "Google's Play services and Firebase libraries are not open source. Google licenses them under the Android Software Development Kit License Agreement, at https://developer.android.com/studio/terms\n\nThe open-source code inside them is listed with its licences under \"Inside Google Play services and Firebase\"."
+}

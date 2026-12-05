@@ -63,6 +63,11 @@
   I'm driving now, Help, Lock now, Sign out), and Lock stays one tap away in the header.
 - Build checks (T-0436): each unit test class and its result is posted on the build as a notice anyone can read,
   and the build fails if a test class didn't run, ran no tests or skipped one, or if any test failed (T-0491).
+- Open-source licences (T-0425): Settings has an About panel with the app's version and "Open-source licences", which
+  lists every library the app is built with, and the open-source code inside Google's Play services and Firebase
+  libraries, each with its full licence text, and a filter. The build makes the list from the resolved dependencies
+  (the AboutLibraries Gradle plugin, at build time only and offline) and from the notice files inside Google's
+  libraries, so it can't go out of date. The build fails if a library brings a licence the app has no text for.
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,
   then priority, then whatever has waited longest; each card shows how long it has waited and the first line of what
   it asks. "Your to-dos" (approved steps for a person) and "Agents' work" are kept apart. Approving still happens

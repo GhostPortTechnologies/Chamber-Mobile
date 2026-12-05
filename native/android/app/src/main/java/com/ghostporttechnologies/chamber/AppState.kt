@@ -32,6 +32,9 @@ sealed interface Screen {
     data class TicketOpen(val id: String, val fromRoom: String? = null) : Screen
     data object Settings : Screen
     data object DrivingOff : Screen
+    /** Settings > Open-source licences, and one entry's licence by its key (T-0425). */
+    data object Licences : Screen
+    data class LicenceOpen(val key: String) : Screen
 }
 
 data class ChatState(
@@ -288,7 +291,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
         when (_ui.value.screen) {
             is Screen.TicketOpen -> (_ui.value.screen as Screen.TicketOpen).fromRoom?.let { openRoom(it) } ?: tab(Screen.Tickets)
             Screen.Tickets, Screen.Settings -> openChat()
-            Screen.DrivingOff -> show(Screen.Settings)
+            Screen.DrivingOff, Screen.Licences -> show(Screen.Settings)
+            is Screen.LicenceOpen -> show(Screen.Licences)
             else -> Unit
         }
     }

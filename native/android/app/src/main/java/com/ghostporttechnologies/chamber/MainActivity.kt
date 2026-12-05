@@ -57,6 +57,10 @@ import com.ghostporttechnologies.chamber.ui.TicketsScreen
 import com.ghostporttechnologies.chamber.ui.SignInScreen
 import com.ghostporttechnologies.chamber.ui.StartingScreen
 import com.ghostporttechnologies.chamber.ui.CrashDialog
+import com.ghostporttechnologies.chamber.ui.LicenceScreen
+import com.ghostporttechnologies.chamber.ui.LicencesScreen
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 
 class MainActivity : FragmentActivity() {
@@ -137,6 +141,9 @@ class MainActivity : FragmentActivity() {
                         onDrivingNow = if (drive.off) null else { { changeDrive(DriveRules::drivingByHand) } },
                     )
                     val chatPlaces = remember { ChatPlaces() } // each room's place, kept while the app runs
+                    // The licences list keeps its filter and place while one licence is open (T-0425).
+                    var licenceQuery by rememberSaveable { mutableStateOf("") }
+                    val licenceList = rememberLazyListState()
                     val allow: (com.ghostporttechnologies.chamber.data.Ask) -> Unit = { ask ->
                         confirmItsYou("Allow ${AskRules.visible(ask.agent, 40)} once?", AskRules.visible(AskRules.command(ask.summary), 120)) { problem ->
                             if (problem == null) state.answer(ask, true) else state.say(problem)
@@ -168,6 +175,7 @@ class MainActivity : FragmentActivity() {
                                     onTurnOff = { state.tab(Screen.DrivingOff) },
                                     onTurnOn = { changeDrive(DriveRules::turnedOn) },
                                     onSignOut = state::signOut,
+                                    onLicences = { state.tab(Screen.Licences) },
                                     notifications = {
                                         NotificationSettings(alerts,
                                             onChoose = { Push.choose(this@MainActivity, it) },
@@ -188,6 +196,14 @@ class MainActivity : FragmentActivity() {
                                         } else state.say(problem)
                                     }
                                 }
+                            }
+                            Screen.Licences -> {
+                                BackHandler(onBack = state::back)
+                                LicencesScreen(licenceQuery, { licenceQuery = it }, licenceList, state::back) { state.tab(Screen.LicenceOpen(it)) }
+                            }
+                            is Screen.LicenceOpen -> {
+                                BackHandler(onBack = state::back)
+                                LicenceScreen(screen.key, state::back)
                             }
                             Screen.Tickets -> TicketsScreen(ui.tickets, ui.error, ui.notice, ui.closedShown, state::showClosed,
                                 ui.asks.size, onTab, state::lockNow, gear, state::openTicket)

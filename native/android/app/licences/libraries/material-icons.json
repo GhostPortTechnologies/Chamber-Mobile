@@ -1,0 +1,8 @@
+{
+  "uniqueId": "google:material-design-icons",
+  "name": "Material Icons (lock, settings, back arrow)",
+  "website": "https://github.com/google/material-design-icons",
+  "licenses": [
+    "Apache-2.0"
+  ]
+}

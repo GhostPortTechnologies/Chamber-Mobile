@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ghostporttechnologies.chamber.BuildConfig
 import com.ghostporttechnologies.chamber.drive.Detection
 import com.ghostporttechnologies.chamber.drive.DriveState
 import java.text.DateFormat
@@ -95,6 +96,7 @@ fun SettingsScreen(
     onTurnOff: () -> Unit,
     onTurnOn: () -> Unit,
     onSignOut: () -> Unit,
+    onLicences: () -> Unit,
     notifications: @Composable () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -136,6 +138,10 @@ fun SettingsScreen(
             SettingsPanel("Account") {
                 Dim("Signed in as $me", size = 12)
                 WebButton("Sign out", onSignOut, kind = ButtonKind.Danger)
+            }
+            SettingsPanel("About") {
+                Dim("Chamber for Android ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}", size = 12)
+                WebButton("Open-source licences", onLicences)
             }
         }
     }
