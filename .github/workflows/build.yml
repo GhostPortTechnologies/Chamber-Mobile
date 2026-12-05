@@ -116,6 +116,13 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug 2>&1 | tee build.log
+      # T-0436: which unit tests ran, where anyone can read it without signing in (check-run annotations).
+      - name: Unit test results (notices; never changes the result)
+        if: always()
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/unit-test-notices.py" app/build/test-results/testDebugUnitTest app/src/test || true
+      - name: Every unit test class ran
+        if: success()
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/unit-test-notices.py" app/build/test-results/testDebugUnitTest app/src/test --gate
       - name: Signing fingerprint (to check the CI key is the expected one)
         if: success()
         uses: ./.github/actions/apk-fingerprint
