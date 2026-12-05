@@ -116,6 +116,7 @@ class MainActivity : FragmentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         RecentApps.hide(this) // T-0528: before the first frame, so no chat is ever captured for the recent-apps view
+        ShortcutActivity.publish(this) // T-0533: "Lock now" and "I'm driving now" on a long-press of the icon
         Drive.load(this) // before the first frame, so a drive in progress is never shown as "not driving"
         if (savedInstanceState == null) openFrom(intent)
         setContent {
@@ -264,9 +265,22 @@ class MainActivity : FragmentActivity() {
         recheckTick++
     }
 
-    /** Any app can start this activity, so the only thing taken from the intent is one known word. */
+    /**
+     * Any app can start this activity, so all that is taken from the intent is one known word that opens a page
+     * (EntryRules, T-0533). Lock, unlock, driving and answers never come in this way.
+     */
     private fun openFrom(intent: Intent?) {
-        if (intent?.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_QUESTIONS) state.openQuestions()
+        when (EntryRules.page(intent?.action, intent?.getStringExtra(Notifier.EXTRA_OPEN))) {
+            EntryRules.Page.Questions -> state.openQuestions()
+            EntryRules.Page.Settings -> state.openSettings()
+            null -> Unit
+        }
+    }
+
+    /** Back from the Quick Settings panel (which doesn't stop the activity): a tile may have locked Chamber (T-0533). */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) state.recheckLock()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {

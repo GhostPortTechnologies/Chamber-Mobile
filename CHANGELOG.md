@@ -96,7 +96,12 @@
   device and agents see that you're driving. The phone's own hold never waits for that. A change that can't be sent
   yet is kept and sent by Android when there is a network; while Chamber is locked it waits for the unlock (Chamber
   refuses it until then; a server change to accept a start while locked is T-0531). Settings says what is sent and
-  who sees it, and so does a one-time notice the first time the phone notices driving by itself.
+  who sees it, and so does a one-time notice the first time driving detection is on.
+- Lock and driving one tap away (T-0533): Quick Settings tiles "Lock Chamber" (locks at once, also from the phone's
+  lock screen with Chamber closed; while locked it only opens the unlock screen) and "Chamber driving" (a tap starts
+  driving; while driving it opens the "I'm not driving" check; a long-press opens Settings). Long-press Chamber's icon
+  for "Lock now" and "I'm driving now". Nothing from another app can lock, unlock, start driving or answer: Chamber's
+  one public entry takes only a word that opens a page, and a test checks the manifest opens nothing else.
 - CI: when an emulator test fails, the failed test, any app crash and Gradle's error show as annotations anyone can
   read, as the unit tests' results do (T-0528 follow-up; job logs need a signed-in account).
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,

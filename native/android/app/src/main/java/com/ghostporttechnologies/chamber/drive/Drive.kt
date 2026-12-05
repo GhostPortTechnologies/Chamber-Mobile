@@ -63,6 +63,7 @@ object Drive {
         if (was && !drivingNow) Notifier.afterDrive(context)
         // T-0529: Chamber hears it too (on every device, and agents see it); the phone's own hold above never waits for that.
         DriveSyncRules.change(before, after, now)?.let { DriveSync.queue(context, it) }
+        com.ghostporttechnologies.chamber.QuickTiles.refresh(context) // the Chamber driving tile follows (T-0533)
     }
 
     // ── Detection: Android's own activity detection, through Google Play services ────────────────────

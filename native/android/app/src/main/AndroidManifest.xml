@@ -28,7 +28,43 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- T-0533: a long-press on one of Chamber's Quick Settings tiles opens Settings (a page only: EntryRules). -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
         </activity>
+
+        <!-- T-0533: the launcher shortcuts "Lock now" and "I'm driving now". Not exported: only Chamber's own shortcuts
+             (started by the launcher as Chamber) can reach it, so no other app can lock Chamber or start driving mode. -->
+        <activity
+            android:name=".ShortcutActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- T-0533: Quick Settings tiles. Only Android can bind them (BIND_QUICK_SETTINGS_TILE). -->
+        <service
+            android:name=".LockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_lock"
+            android:label="Lock Chamber"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".DriveTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_drive"
+            android:label="Chamber driving"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- T-0526: Allow once from a notification opens this: the whole command, then a fingerprint that names it.
              Not exported, so only Chamber's own notification can open it; it never shows in recent apps. -->

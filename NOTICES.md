@@ -10,9 +10,10 @@ inside Google's libraries, each with its licence text. The build makes that list
 
 - **Source:** Google's Material Icons, https://github.com/google/material-design-icons
 - **Licence:** Apache License, Version 2.0 (full text below)
-- **What is used:** the path data of three icons (lock_outline, settings and arrow_back) in the Android app, in
-  `native/android/app/src/main/java/com/ghostporttechnologies/chamber/ui/Icons.kt`. The app draws them in one colour
-  and tints them where they are shown.
+- **What is used:** the path data of four icons in the Android app: lock_outline, settings and arrow_back in
+  `native/android/app/src/main/java/com/ghostporttechnologies/chamber/ui/Icons.kt`, and lock_outline and
+  directions_car for the Quick Settings tiles and shortcuts in `native/android/app/src/main/res/drawable/ic_tile_*.xml`.
+  The app draws them in one colour and tints them where they are shown.
 
 ## Code ported from Chamber's website
 

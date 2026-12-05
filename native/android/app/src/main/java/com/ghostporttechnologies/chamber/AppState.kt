@@ -171,6 +171,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         Push.signedOut(getApplication<Application>()) // no more pushes for this session, and its notifications leave the screen
         ScreenLock.forget(getApplication()) // a lock waiting to be sent has no session left to lock
         DriveSync.forget(getApplication()) // nor a driving change
+        QuickTiles.refresh(getApplication())
         vault.clear()
         uiPrefs.edit().remove("lastRoom").apply() // the next person to sign in starts in #general
         _ui.value = UiState(screen = Screen.SignIn())
@@ -196,6 +197,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun unlock(password: String) = work {
         ScreenLock.unlock(getApplication()) { api.unlock(password) } // Chamber checks the password; the phone's lock goes only then
         DriveSync.afterUnlock(getApplication()) // a driving change Chamber refused while locked goes now (T-0529)
+        QuickTiles.refresh(getApplication())
         if (_ui.value.rooms.isEmpty()) return@work start() // Chamber opened locked, so nothing was loaded yet
         val then = (_ui.value.screen as? Screen.Locked)?.then ?: Screen.Chat(chatRoom())
         _ui.update {
@@ -220,6 +222,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun lockNow() {
         ScreenLock.lockHere(getApplication(), _ui.value.me)
         showLocked("manual")
+        QuickTiles.refresh(getApplication()) // the Lock Chamber tile shows "Locked"
     }
 
     /** Called for every touch. Only "someone used it since the last report" is sent, never what they did. */
@@ -229,6 +232,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun foreground(visible: Boolean) {
         this.visible = visible
         presence?.cancel()
+        if (visible) recheckLock()
         if (!visible || vault.read() == null) return
         presence = viewModelScope.launch {
             while (true) {
@@ -329,6 +333,23 @@ class AppState(app: Application) : AndroidViewModel(app) {
      * A tap on a notification about an agent's question: the chat, where questions show above the message box
      * (T-0444). Never skips sign-in or the screen lock: before them, the chat opens after them anyway.
      */
+    /**
+     * Locked from a tile or a shortcut while Chamber stayed in memory: the unlock screen, before anything else (T-0533).
+     * Called when Chamber comes back on screen, and when it gets the focus back from the Quick Settings panel.
+     */
+    fun recheckLock() {
+        if (_ui.value.screen !is Screen.Locked) ScreenLock.read(getApplication())?.let { showLocked(it.reason) }
+    }
+
+    /** Settings, from a tile's long-press (T-0533): behind sign-in and the lock, as every page opened from outside. */
+    fun openSettings() {
+        when (val now = _ui.value.screen) {
+            Screen.Starting, is Screen.SignIn -> Unit
+            is Screen.Locked -> _ui.update { it.copy(screen = now.copy(then = Screen.Settings)) }
+            else -> tab(Screen.Settings)
+        }
+    }
+
     fun openQuestions() {
         when (val now = _ui.value.screen) {
             Screen.Starting, is Screen.SignIn -> Unit
