@@ -171,7 +171,13 @@ jobs:
           arch: x86_64
           disable-animations: true
           working-directory: native/android
-          script: ./gradlew --no-daemon connectedDebugAndroidTest
+          # The log is kept so the next step can say why, if this fails.
+          script: >-
+            bash -c 'set -o pipefail; ./gradlew --no-daemon connectedDebugAndroidTest 2>&1 | tee emulator-tests.log'
+      - name: Why the emulator tests failed (annotations anyone can read)
+        if: failure()
+        working-directory: native/android
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/emulator-test-errors.py" emulator-tests.log app/build/outputs/androidTest-results || true
 
   ios:
     name: iOS (simulator build, unsigned)
