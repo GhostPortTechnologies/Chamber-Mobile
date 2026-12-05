@@ -6,7 +6,7 @@ them (check-runs/<id>/annotations). So this prints one notice per test class and
 
     unit-test-notices.py RESULTS_DIR TEST_SOURCES_DIR           notices only; never fails
     unit-test-notices.py RESULTS_DIR TEST_SOURCES_DIR --gate    fails if no test class is found, or one didn't run, ran
-                                                                 nothing, skipped a test or failed one
+                                                                 nothing or skipped a test, or if any test failed
 
 GitHub keeps at most 10 notices per step, so past 9 classes the rest are named in the totals notice.
 """
@@ -29,9 +29,10 @@ def expected_classes():
         if "@Test" not in text:
             continue
         pkg = re.search(r"^package\s+([\w.]+)", text, re.M)
-        # public, internal or open classes, with or without those words; abstract and private ones are left out on
-        # purpose, because JUnit only runs a concrete public class (an abstract one's tests run in its subclasses).
-        for cls in re.findall(r"^(?:(?:public|internal|open|data)\s+)*class\s+(\w+)", text, re.M):
+        # public, internal or open classes, with or without those words. Abstract, private and data classes are left
+        # out on purpose: JUnit only runs a concrete public class with a constructor that takes nothing (an abstract
+        # one's tests run in its subclasses), and a data class in the tests is test data.
+        for cls in re.findall(r"^(?:(?:public|internal|open)\s+)*class\s+(\w+)", text, re.M):
             names.add((pkg.group(1) + "." if pkg else "") + cls)
     return names
 
@@ -66,8 +67,10 @@ if gate:
                 problems.append(f"{name} ran no tests")
             if skipped:
                 problems.append(f"{name} skipped {skipped} test(s)")
-            if failed:
-                problems.append(f"{name} has {failed} failing test(s)")
+    # A failed test fails the build in any class with results, also one not expected above (a nested class, say).
+    for name in sorted(seen):
+        if seen[name][1]:
+            problems.append(f"{name} has {seen[name][1]} failing test(s)")
     for p in problems:
         print(f"::error title=Unit tests::{p}")
     print(f"Checked {len(expected)} test classes: {len(problems)} problem(s).")
