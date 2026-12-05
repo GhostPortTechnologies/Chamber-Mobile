@@ -29,6 +29,8 @@ import androidx.core.content.ContextCompat
 import android.net.Uri
 import android.provider.Settings
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -57,6 +59,9 @@ import com.ghostporttechnologies.chamber.ui.TicketsScreen
 import com.ghostporttechnologies.chamber.ui.SignInScreen
 import com.ghostporttechnologies.chamber.ui.StartingScreen
 import com.ghostporttechnologies.chamber.ui.CrashDialog
+import com.ghostporttechnologies.chamber.ui.LocalUserInput
+import com.ghostporttechnologies.chamber.data.LockRules
+import androidx.compose.runtime.CompositionLocalProvider
 import com.ghostporttechnologies.chamber.ui.LicenceScreen
 import com.ghostporttechnologies.chamber.ui.LicencesScreen
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -112,6 +117,8 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) openFrom(intent)
         setContent {
             ChamberTheme {
+                // T-0527: typing in any text box counts as using Chamber, whichever keyboard is used, as on the website.
+                CompositionLocalProvider(LocalUserInput provides state::touched) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val ui by state.ui.collectAsStateWithLifecycle()
                     val signedIn = ui.screen !is Screen.SignIn && ui.screen != Screen.Starting
@@ -135,9 +142,10 @@ class MainActivity : FragmentActivity() {
                     }
                     // T-0444: the gear opens the website's menu. "I'm driving now" is in it too, so driving mode stays
                     // as close as it was (the owner's ask, 30 Nov: keep the lock and drive functions easily accessible).
+                    val lock: () -> Unit = { lockNow() }
                     val gear = GearMenu(
                         onSettings = { state.tab(Screen.Settings) },
-                        onLock = state::lockNow,
+                        onLock = lock,
                         onSignOut = state::signOut,
                         onDrivingNow = if (drive.off) null else { { changeDrive(DriveRules::drivingByHand) } },
                     )
@@ -170,7 +178,7 @@ class MainActivity : FragmentActivity() {
                             Screen.Settings -> {
                                 BackHandler(onBack = state::back)
                                 val detection = recheckTick.let { Drive.detection(this@MainActivity) } // updates after the dialog
-                                SettingsScreen(ui.me, drive, detection, state::back, state::lockNow,
+                                SettingsScreen(ui.me, drive, detection, state::back, lock,
                                     onAllowDetection = { Drive.PERMISSION?.let { askDetection.launch(it) } ?: Drive.startDetection(this@MainActivity) },
                                     onDrivingNow = { changeDrive(DriveRules::drivingByHand) },
                                     onTurnOff = { state.tab(Screen.DrivingOff) },
@@ -189,7 +197,7 @@ class MainActivity : FragmentActivity() {
                             }
                             Screen.DrivingOff -> {
                                 BackHandler(onBack = state::back)
-                                DrivingOffScreen(drive.inVehicle, state::back, state::lockNow) {
+                                DrivingOffScreen(drive.inVehicle, state::back, lock) {
                                     confirmItsYou("Turn off driving mode?", "You take full responsibility for using Chamber while you drive.") { problem ->
                                         if (problem == null) {
                                             changeDrive { DriveRules.turnedOff(it, System.currentTimeMillis()) }
@@ -200,17 +208,17 @@ class MainActivity : FragmentActivity() {
                             }
                             Screen.Licences -> {
                                 BackHandler(onBack = state::back)
-                                LicencesScreen(licenceQuery, { licenceQuery = it }, licenceList, state::back, state::lockNow) { state.tab(Screen.LicenceOpen(it)) }
+                                LicencesScreen(licenceQuery, { licenceQuery = it }, licenceList, state::back, lock) { state.tab(Screen.LicenceOpen(it)) }
                             }
                             is Screen.LicenceOpen -> {
                                 BackHandler(onBack = state::back)
-                                LicenceScreen(screen.key, state::back, state::lockNow)
+                                LicenceScreen(screen.key, state::back, lock)
                             }
                             Screen.Tickets -> TicketsScreen(ui.tickets, ui.error, ui.notice, ui.closedShown, state::showClosed,
-                                ui.asks.size, onTab, state::lockNow, gear, state::openTicket)
+                                ui.asks.size, onTab, lock, gear, state::openTicket)
                             is Screen.TicketOpen -> {
                                 BackHandler(onBack = state::back)
-                                TicketScreen(ui.open, ui.busy, ui.error, ui.notice, state::back, state::lockNow,
+                                TicketScreen(ui.open, ui.busy, ui.error, ui.notice, state::back, lock,
                                     onApprove = {
                                         ui.open.ticket?.let { t ->
                                             confirmItsYou("Approve ${t.id}?", t.title) { problem ->
@@ -220,15 +228,16 @@ class MainActivity : FragmentActivity() {
                                     },
                                     onReject = { reason -> state.decide(false, reason) })
                             }
-                            is Screen.Locked -> LockedScreen(ui.me, ui.busy, ui.error, state::unlock, state::signOut)
+                            is Screen.Locked -> LockedScreen(ui.me, LockRules.why(screen.reason), ui.busy, ui.error, state::unlock, state::signOut)
                             // A tab, like Tickets: Back leaves Chamber (or closes the rooms panel).
                             is Screen.Chat -> ChatScreen(ui.me, ui.rooms, screen.room, ui.chat, ui.asks, ui.asksProblem, chatPlaces, ui.busy, ui.error, ui.notice,
-                                onTab, state::openRoom, state::lockNow, gear, { id -> state.openTicket(id, screen.room) },
+                                onTab, state::openRoom, lock, gear, { id -> state.openTicket(id, screen.room) },
                                 onAllow = allow, onDeny = { ask -> state.answer(ask, false) }, onSend = state::send)
                         }
                         }
                     }
                     }
+                }
                 }
             }
         }
@@ -254,6 +263,20 @@ class MainActivity : FragmentActivity() {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) state.touched()
         return super.dispatchTouchEvent(event)
+    }
+
+    /** A hardware keyboard counts as use too; the on-screen one is counted by the text boxes (LocalUserInput, T-0527). */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && LockRules.countsAsUse(event.keyCode, event.isPrintingKey)) state.touched()
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** Lock now, from any header or the gear menu: a short buzz says it happened (T-0527). */
+    private fun lockNow() {
+        window.decorView.performHapticFeedback(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS,
+        )
+        state.lockNow()
     }
 
     override fun onStart() {

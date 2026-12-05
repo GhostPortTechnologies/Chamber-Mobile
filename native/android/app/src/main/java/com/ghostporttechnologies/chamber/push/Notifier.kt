@@ -13,6 +13,7 @@ import com.ghostporttechnologies.chamber.MainActivity
 import com.ghostporttechnologies.chamber.R
 import com.ghostporttechnologies.chamber.data.Ask
 import com.ghostporttechnologies.chamber.data.Chamber
+import com.ghostporttechnologies.chamber.data.ScreenLock
 import com.ghostporttechnologies.chamber.data.ChamberApi
 import com.ghostporttechnologies.chamber.data.ChamberException
 import com.ghostporttechnologies.chamber.drive.Drive
@@ -55,7 +56,8 @@ object Notifier {
         val manager = manager(context)
         if (showTest(context, api, manager)) return
 
-        val asks: List<Ask>? = try {
+        // Locked on this phone (T-0527): nothing may show what is waiting, also before Chamber has heard of the lock.
+        val asks: List<Ask>? = if (ScreenLock.read(context) != null) emptyList() else try {
             api.waitingAsks()
         } catch (e: ChamberException) {
             // Signed out or locked: nothing here may show what is waiting. Offline: leave what is shown alone.

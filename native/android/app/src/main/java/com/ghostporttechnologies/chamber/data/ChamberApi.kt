@@ -31,6 +31,8 @@ class ChamberException(
     val recheck: Boolean = false,
     /** A 403 on a push address: the push servers the workspace allows (T-0388). */
     val allowed: List<String> = emptyList(),
+    /** Why a locked session is locked, as Chamber says it on a 423: manual, idle or reopen (T-0527). */
+    val lockReason: String? = null,
 ) : Exception(message) {
     val signedOut get() = status == 401
 }
@@ -69,6 +71,7 @@ class ChamberApi(private val tokens: () -> String?) {
                     response.code, errorText(response.code, text), isLocked(response.code, text),
                     flag(response.code == 403, text, "recheckRequired"),
                     if (response.code == 403) strings(text, "allowed") else emptyList(),
+                    if (isLocked(response.code, text)) word(text, "reason") else null,
                 )
             }
         } catch (e: IOException) {
@@ -93,8 +96,9 @@ class ChamberApi(private val tokens: () -> String?) {
         call("/account/unlock", buildJsonObject { put("password", password) })
     }
 
+    /** Throws when Chamber didn't get it: the phone keeps the lock and tries again (T-0527, ScreenLock). */
     suspend fun lockNow() {
-        runCatching { call("/account/lock", buildJsonObject { put("reason", "manual") }) }
+        call("/account/lock", buildJsonObject { put("reason", "manual") })
     }
 
     /** "The app is open", and "a person used it" when they did, as the web page reports it. */
@@ -251,6 +255,11 @@ class ChamberApi(private val tokens: () -> String?) {
         }.getOrDefault(emptyList())
 
         fun isLocked(status: Int, body: String): Boolean = flag(status == 423, body, "sessionLocked")
+
+        /** One short word from an error reply, such as a lock's reason; anything else comes back null. */
+        fun word(body: String, name: String): String? = runCatching {
+            (ChamberJson.parseToJsonElement(body).jsonObject[name] as? JsonPrimitive)?.contentOrNull
+        }.getOrNull()?.takeIf { Regex("[a-z]{1,20}").matches(it) }
 
         fun flag(statusMatches: Boolean, body: String, name: String): Boolean = statusMatches && runCatching {
             (ChamberJson.parseToJsonElement(body).jsonObject[name] as? JsonPrimitive)?.contentOrNull == "true"

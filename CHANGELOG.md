@@ -73,6 +73,14 @@
   blocks screenshots there. Lock is in every header now (Settings, a ticket, turn off driving, the licences), and every
   button, tab and row is at least 48dp tall. CI runs an emulator test on Android 8, 12L and 14. The gear menu no longer
   breaks a label mid-word ("Setti / ngs", phone test 5 Dec): the label keeps its width and the note wraps, as on the web.
+- Lock holds (T-0527): Lock now is kept on the phone before anything is sent, so with no signal, or after Android closes
+  the app, Chamber still opens only to the unlock screen. Android keeps sending the lock to Chamber until it gets
+  through, and an unlock Chamber accepted cancels it, so it can never lock Chamber again later. Locking clears Chamber's
+  notifications and buzzes, and while it is locked a push shows nothing of what is waiting. The unlock screen says why
+  it locked: you, after a while without use, because Chamber was closed, or Chamber. Typing counts as using Chamber, on
+  any keyboard (volume and media keys don't), so the idle lock no longer fires mid-message.
+  After an unlock or a sign-in the app reports again that it is open: before, Chamber's "closed" rule could lock it
+  again a few minutes after an unlock.
 - Tickets as a queue (T-0318): "Needs your decision" comes first, ordered so an agent waiting to start is first,
   then priority, then whatever has waited longest; each card shows how long it has waited and the first line of what
   it asks. "Your to-dos" (approved steps for a person) and "Agents' work" are kept apart. Approving still happens

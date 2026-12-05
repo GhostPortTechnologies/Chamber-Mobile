@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -286,6 +287,12 @@ fun WebButton(
  * The website's input box: #0A0C0B, a #303934 border, 6 corners, 16 text on phones; green border and a soft green ring
  * when focused. [label] is shown above it and read out by TalkBack.
  */
+/**
+ * Typing counts as using Chamber (T-0527), whichever keyboard is used: an on-screen keyboard's taps never reach the app as
+ * touches, so without this the idle lock could fire while someone writes a message. MainActivity provides it.
+ */
+val LocalUserInput = staticCompositionLocalOf<() -> Unit> { {} }
+
 @Composable
 fun WebField(
     value: String,
@@ -300,11 +307,12 @@ fun WebField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val userInput = LocalUserInput.current
     Column(modifier) {
         if (label != null) Text(label, fontSize = 11.sp, color = ChamberColors.TextDim, modifier = Modifier.padding(bottom = 4.dp))
         BasicTextField(
             value = value,
-            onValueChange = onChange,
+            onValueChange = { userInput(); onChange(it) },
             singleLine = singleLine,
             maxLines = maxLines,
             textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 16.sp, lineHeight = 22.sp, color = ChamberColors.Text),

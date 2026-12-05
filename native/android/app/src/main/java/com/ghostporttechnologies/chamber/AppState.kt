@@ -13,6 +13,8 @@ import com.ghostporttechnologies.chamber.data.Room
 import com.ghostporttechnologies.chamber.data.Ticket
 import com.ghostporttechnologies.chamber.data.WebLook
 import com.ghostporttechnologies.chamber.data.Chamber
+import com.ghostporttechnologies.chamber.data.ScreenLock
+import com.ghostporttechnologies.chamber.push.Notifier
 import com.ghostporttechnologies.chamber.push.Push
 import com.ghostporttechnologies.chamber.data.changes
 import kotlinx.coroutines.Job
@@ -26,7 +28,8 @@ sealed interface Screen {
     data object Starting : Screen
     data class SignIn(val mfaToken: String? = null, val hint: String? = null) : Screen
     data class Chat(val room: String) : Screen
-    data class Locked(val then: Screen) : Screen
+    /** [reason]: why, as Chamber says it (manual, idle, reopen); the unlock screen tells the person (T-0527). */
+    data class Locked(val then: Screen, val reason: String? = null) : Screen
     data object Tickets : Screen
     /** [fromRoom]: opened from a ticket number in that room's chat, so Back returns there (T-0444). */
     data class TicketOpen(val id: String, val fromRoom: String? = null) : Screen
@@ -88,6 +91,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private var presence: Job? = null
     private var afterRecheck: (suspend () -> Unit)? = null
     @Volatile private var touched = false
+    /** Chamber is on screen (onStart to onStop): its presence reports run only then. */
+    @Volatile private var visible = false
 
     // T-0434: as on the website, the Chat tab opens straight into a room: the last one opened, kept on this phone.
     private val uiPrefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
@@ -102,7 +107,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     /** [signingIn]: a 401 from the sign-in itself is a wrong password or code, not "this session ended". */
     private fun fail(e: Throwable, signingIn: Boolean = false) {
         if (e is ChamberException && e.signedOut && !signingIn) return signedOut()
-        if (e is ChamberException && e.locked) return locked()
+        if (e is ChamberException && e.locked) return locked(e.lockReason)
         if (signingIn && e is ChamberException && EXPIRED.containsMatchIn(e.message)) {
             // The code step timed out: back to the password, as the web page does.
             _ui.update { it.copy(screen = Screen.SignIn(), busy = false, error = e.message) }
@@ -157,6 +162,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         live?.cancel()
         presence?.cancel()
         Push.signedOut(getApplication<Application>()) // no more pushes for this session, and its notifications leave the screen
+        ScreenLock.forget(getApplication()) // a lock waiting to be sent has no session left to lock
         vault.clear()
         uiPrefs.edit().remove("lastRoom").apply() // the next person to sign in starts in #general
         _ui.value = UiState(screen = Screen.SignIn())
@@ -164,27 +170,47 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     // ── Screen lock (the server's, T-0241/T-0359) ───────────────────────────────────────────────
 
-    private fun locked() {
+    /** Chamber says this session is locked (its idle or reopen rule, or a lock sent earlier). */
+    private fun locked(reason: String?) {
+        val app = getApplication<Application>()
+        ScreenLock.lockedByChamber(app, reason, _ui.value.me) // so opening Chamber with no signal opens locked too
+        showLocked(ScreenLock.read(app)?.reason ?: reason)
+    }
+
+    /** Nothing of the workspace stays on screen or in the notification shade while Chamber is locked (T-0527). */
+    private fun showLocked(reason: String?) {
         live?.cancel()
+        Notifier.clearAll(getApplication())
         val now = _ui.value.screen
-        if (now !is Screen.Locked) _ui.update { it.copy(screen = Screen.Locked(now), busy = false, error = null) }
+        _ui.update { it.copy(screen = if (now is Screen.Locked) now.copy(reason = reason) else Screen.Locked(now, reason), busy = false, error = null) }
     }
 
     fun unlock(password: String) = work {
-        api.unlock(password)
+        ScreenLock.unlock(getApplication()) { api.unlock(password) } // Chamber checks the password; the phone's lock goes only then
+        if (_ui.value.rooms.isEmpty()) return@work start() // Chamber opened locked, so nothing was loaded yet
         val then = (_ui.value.screen as? Screen.Locked)?.then ?: Screen.Chat(chatRoom())
         _ui.update {
             val fresh = then is Screen.Chat && it.chat.room != then.room // never mix two rooms' messages
             it.copy(screen = then, busy = false, error = null, chat = if (fresh) ChatState(room = (then as Screen.Chat).room) else it.chat)
         }
         listen()
+        reportPresence() // a lock answer stopped the reports; without them Chamber's "closed" rule would lock it again
         (then as? Screen.Chat)?.let { refreshChat(it.room) }
         loadAsks() // questions show in Chat, so they load with it
     }
 
-    fun lockNow() = work {
-        api.lockNow()
-        locked()
+    /** Starts the presence reports again if Chamber is on screen: after an unlock, and after signing in. */
+    private fun reportPresence() {
+        if (visible) foreground(true)
+    }
+
+    /**
+     * Lock now (T-0527): on the phone before any network call, so it holds with no signal and after Android closes the app.
+     * Android sends it to Chamber as soon as it can (ScreenLock), and the screen shows the unlock box at once.
+     */
+    fun lockNow() {
+        ScreenLock.lockHere(getApplication(), _ui.value.me)
+        showLocked("manual")
     }
 
     /** Called for every touch. Only "someone used it since the last report" is sent, never what they did. */
@@ -192,6 +218,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     /** While the app is on screen; stops in the background, so the server's "closed" lock rule can apply. */
     fun foreground(visible: Boolean) {
+        this.visible = visible
         presence?.cancel()
         if (!visible || vault.read() == null) return
         presence = viewModelScope.launch {
@@ -211,10 +238,17 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     // ── Rooms and chat ──────────────────────────────────────────────────────────────────────────
 
+    private fun openLocked(mark: ScreenLock.Mark) {
+        _ui.update { it.copy(me = mark.username, screen = Screen.Locked(Screen.Chat(chatRoom()), mark.reason), busy = false, error = null) }
+        if (!mark.sent) ScreenLock.tellChamber(getApplication()) // Android may have dropped the job with the app; asking again is harmless
+    }
+
     /** "Try again" when opening Chamber failed (no signal, Chamber restarting): the token is kept. */
     fun retryStart() = start()
 
     private fun start() = work {
+        // Locked on this phone: only the unlock screen, and nothing loaded, until Chamber has the password (T-0527).
+        ScreenLock.read(getApplication())?.let { mark -> return@work openLocked(mark) }
         val me = api.me()
         val rooms = api.rooms()
         _ui.update { it.copy(me = me.username, rooms = rooms) }
@@ -223,6 +257,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val room = chatRoom()
         _ui.update { it.copy(screen = Screen.Chat(room), chat = ChatState(room = room), busy = false, error = null) }
         listen()
+        reportPresence() // also right after signing in, when onStart's reports found no sign-in yet
         loadAsks()
         refreshChat(room)
     }
@@ -281,7 +316,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun openQuestions() {
         when (val now = _ui.value.screen) {
             Screen.Starting, is Screen.SignIn -> Unit
-            is Screen.Locked -> if (now.then !is Screen.Chat) _ui.update { it.copy(screen = Screen.Locked(Screen.Chat(chatRoom()))) }
+            is Screen.Locked -> if (now.then !is Screen.Chat) _ui.update { it.copy(screen = now.copy(then = Screen.Chat(chatRoom()))) }
             is Screen.Chat -> work { refreshAsks() }
             else -> { openChat(); work { refreshAsks() } }
         }

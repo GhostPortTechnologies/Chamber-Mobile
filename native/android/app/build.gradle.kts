@@ -90,6 +90,7 @@ dependencies {
     implementation("org.unifiedpush.android:connector:3.3.6") // alerts without Google, e.g. through ntfy (T-0388)
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("androidx.work:work-runtime-ktx:2.12.0") // Lock now reaches Chamber even after the app is closed (T-0527)
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")

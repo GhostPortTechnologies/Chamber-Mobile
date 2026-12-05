@@ -9,9 +9,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * T-0528, on an emulator: CI runs it on Android 8 (API 26) and 12L (API 32), which the test phone can't. There Chamber's
- * window must be secure, which is what keeps its recent-apps card blank. On Android 13 and later it must not be, so
- * screenshots keep working; the card is kept blank another way there.
+ * T-0528, on emulators: CI runs it on Android 8 (API 26) and 12L (API 32), which the test phone can't, and on Android 14
+ * (API 34), the phone's path. Below 13 Chamber's window must be secure, which is what keeps its recent-apps card blank. On
+ * Android 13 and later it must not be, so screenshots keep working; the card is kept blank another way there.
  */
 @RunWith(AndroidJUnit4::class)
 class RecentAppsTest {

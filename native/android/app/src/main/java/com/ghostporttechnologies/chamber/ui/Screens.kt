@@ -186,11 +186,12 @@ fun CrashDialog(report: String, onDone: () -> Unit) {
 }
 
 @Composable
-fun LockedScreen(me: String, busy: Boolean, error: String?, onUnlock: (String) -> Unit, onSignOut: () -> Unit) {
+fun LockedScreen(me: String, why: String, busy: Boolean, error: String?, onUnlock: (String) -> Unit, onSignOut: () -> Unit) {
     var password by remember { mutableStateOf("") }
     LoginBox {
         Text("Chamber is locked on this phone.", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Dim("Unlock with the password for $me. Chamber locks after a while without use, or when it was closed, as your workspace's rules say.")
+        Text(why, fontSize = 13.sp) // T-0527: you, idle, reopened, or Chamber
+        Dim(if (me.isEmpty()) "Unlock with your password." else "Unlock with the password for $me.")
         WebField(
             password, { password = it }, placeholder = "Password", password = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
